@@ -1,34 +1,32 @@
-using Shouldly;
 using Zalo.Bot.Polling;
-using Zalo.Bot.UnitTests;
 
 namespace Zalo.Bot.UnitTests.Polling;
 
-/// <summary>Validation của ReceiverOptions (giới hạn Limit 1–100 như reference ReceiverOptions.cs).</summary>
+/// <summary>Validation of ReceiverOptions (Limit 1–100, default TimeoutSeconds = 25).</summary>
 public class ReceiverOptionsTests
 {
-    [Test]
+    [Fact]
     public void Should_ThrowLocally_When_LimitOutOfRange()
     {
-        Should.Throw<ArgumentOutOfRangeException>(() => new ReceiverOptions { Limit = 0 });
-        Should.Throw<ArgumentOutOfRangeException>(() => new ReceiverOptions { Limit = 101 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReceiverOptions { Limit = 0 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ReceiverOptions { Limit = 101 });
     }
 
-    [Test]
+    [Fact]
     public void Should_AcceptBoundaryLimits_When_LimitIs1Or100()
     {
-        new ReceiverOptions { Limit = 1 }.Limit.ShouldBe(1);
-        new ReceiverOptions { Limit = 100 }.Limit.ShouldBe(100);
+        Assert.Equal(1, new ReceiverOptions { Limit = 1 }.Limit);
+        Assert.Equal(100, new ReceiverOptions { Limit = 100 }.Limit);
     }
 
-    [Test]
+    [Fact]
     public void Should_DefaultToLongPoll25_AndLimit100_When_OptionsFresh()
     {
-        var options = new ReceiverOptions();
+        ReceiverOptions options = new();
 
-        options.Limit.ShouldBe(100);
-        options.TimeoutSeconds.ShouldBe(25); // long-poll mặc định, 0 = short polling
-        options.DropPendingUpdates.ShouldBeFalse();
-        options.Offset.ShouldBeNull();
+        Assert.Equal(100, options.Limit);
+        Assert.Equal(25, options.TimeoutSeconds); // long-poll default, 0 = short polling
+        Assert.False(options.DropPendingUpdates);
+        Assert.Null(options.Offset);
     }
 }

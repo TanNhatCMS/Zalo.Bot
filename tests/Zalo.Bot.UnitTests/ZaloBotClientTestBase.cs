@@ -1,5 +1,3 @@
-using Shouldly;
-
 namespace Zalo.Bot.UnitTests;
 
 /// <summary>Shared fixture helpers for SDK tests.</summary>
@@ -21,7 +19,4 @@ public abstract class ZaloBotClientTestBase
         configure?.Invoke(options);
         return new ZaloBotClient(options, new HttpClient(handler));
     }
-
-    protected static Task<T> ThrowAsync<T>(Func<Task> action) where T : Exception
-        => Should.ThrowAsync<T>(action);
 }
