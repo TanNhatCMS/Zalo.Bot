@@ -2,7 +2,7 @@
 
 [![NuGet](https://img.shields.io/nuget/vpre/Zalo.Bot.svg?style=flat-square&label=Zalo.Bot&color=0068ff)](https://www.nuget.org/packages/Zalo.Bot)
 [![Downloads](https://img.shields.io/nuget/dt/Zalo.Bot.svg?style=flat-square&label=Downloads)](https://www.nuget.org/packages/Zalo.Bot)
-[![Zalo Bot API](https://img.shields.io/badge/Zalo_Bot_API-11_methods-0068ff.svg?style=flat-square)](https://bot.zapps.me/docs)
+[![Zalo Bot API](https://img.shields.io/badge/Zalo_Bot_API-12_methods-0068ff.svg?style=flat-square)](https://bot.zapps.me/docs)
 [![.NET 11](https://img.shields.io/badge/.NET-11.0-512bd4.svg?style=flat-square)](https://dotnet.microsoft.com/)
 [![Build](https://img.shields.io/github/actions/workflow/status/TanNhatCMS/Zalo.Bot/nuget.yml?branch=main&style=flat-square&label=build)](https://github.com/TanNhatCMS/Zalo.Bot/actions/workflows/nuget.yml)
 [![License](https://img.shields.io/github/license/TanNhatCMS/Zalo.Bot?style=flat-square&label=License)](LICENSE)
@@ -16,7 +16,7 @@
 Xem 👉 [_Giới thiệu Zalo Bot_] 👈 để hiểu Zalo Bot là gì và làm được những gì.
 
 Thư viện được chuyển thể từ [Telegram.Bot] (MIT): giữ lại phong cách API quen thuộc (`client.SendMessageAsync(...)`,
-`StartReceiving`, `IUpdateHandler`), rút gọn về đúng **11 method** mà Zalo Bot API cung cấp, và bổ sung những phần
+`StartReceiving`, `IUpdateHandler`), rút gọn về đúng **12 method** mà Zalo Bot API cung cấp, và bổ sung những phần
 cần cho production: phân loại mã lỗi chính thức, retry/backoff, và **access token không bao giờ lọt ra exception hay log**.
 
 | Package | Tài liệu SDK | Tài liệu Zalo Bot API | Báo lỗi |
@@ -67,6 +67,25 @@ var me = await bot.GetMeAsync();
 Console.WriteLine($"Xin chào, mình là {me.DisplayName}");
 
 await bot.SendMessageAsync(chatId: "5128471675483426707", text: "Xin chào từ .NET!");
+```
+
+### Gửi tệp & media (URL hoặc `multipart/form-data`)
+
+`SendPhotoAsync`, `SendVoiceAsync` và `SendFileAsync` đều hỗ trợ gửi tới cả chat 1-1 lẫn nhóm qua URL công khai hoặc tải trực tiếp bằng `InputFile` (`InputFile.FromFile`, `InputFile.FromStream`, `InputFile.FromBytes`):
+
+```csharp
+using Zalo.Bot;
+using Zalo.Bot.Types;
+
+// Gửi tệp qua URL (tối đa 20 MB)
+await bot.SendFileAsync("5128471675483426707", "https://example.com/bao-cao.pdf", caption: "Báo cáo tháng");
+
+// Tải tệp lên trực tiếp bằng multipart/form-data (tối đa 50 MB)
+await bot.SendFileAsync("5128471675483426707", InputFile.FromFile("./bao-cao.pdf"), caption: "Báo cáo tháng");
+
+// Tải ảnh (JPEG/PNG/WebP, <= 10 MB upload / <= 2 MB URL) và voice (.aac, <= 16 MB)
+await bot.SendPhotoAsync("5128471675483426707", InputFile.FromBytes(pngBytes, "chart.png", "image/png"), caption: "Biểu đồ");
+await bot.SendVoiceAsync("5128471675483426707", InputFile.FromStream(aacStream, "audio.aac", "audio/aac"));
 ```
 
 ### Echo bot (long polling)
@@ -125,15 +144,15 @@ session mới. SDK không lưu credential — tự lưu token an toàn phía cal
 
 ## ✨ Tính năng
 
-- **Đủ 11 method** của Zalo Bot API: `getMe`, `getUpdates`, `sendMessage` (kèm `parse_mode` và `text_styles`),
-  `sendPhoto`, `sendSticker`, `sendVoice`, `sendChatAction`, `setWebhook`, `testWebhook`, `deleteWebhook`, `getWebhookInfo`.
+- **Đủ 12 method** của Zalo Bot API: `getMe`, `getUpdates`, `sendMessage` (kèm `parse_mode` và `text_styles`),
+  `sendPhoto`, `sendSticker`, `sendVoice`, `sendFile`, `sendChatAction`, `setWebhook`, `testWebhook`, `deleteWebhook`, `getWebhookInfo` — hỗ trợ gửi URL hoặc upload `multipart/form-data` (`InputFile`) cho `sendPhoto`, `sendVoice`, `sendFile`, và `TestWebhookAsync()` trả về `WebhookVerification` (7 `outcome`, gồm `webhook.err.unreachable`; giới hạn ngày `error_code: 426`).
 - **Polling dựng sẵn** theo mô hình Telegram.Bot: `StartReceiving`, `ReceiveAsync`, `IUpdateHandler`,
-  `DropPendingUpdatesAsync`, hoặc sự kiện `OnUpdate`/`OnError`.
+  `DropPendingUpdatesAsync`, hoặc sự kiện `OnUpdate`/`OnError`; tương thích webhook schema `7/12/2026` (`message.file.received`, `message.link.received`, `CHAT_FILE`, `CHAT_LINK`, `sticker_url`, `FileUrl`/`FileName`/`FileSize`/`LinkUrl`/`Title`/`Description`/`ThumbnailUrl`).
 - **Login QR lấy token** (`ZaloBotLoginClient`, port từ openclaw-zaloclawbot): xin session → FE vẽ QR
   từ `LoginUrl` (SDK không tạo QR) → poll `get-login-status` mỗi 1,5 giây cho tới khi quét xong →
   nhận `BotToken`; session hết hạn sau 5 phút thì xin session mới. Không có callback báo login xong.
-- **Phân loại lỗi chính thức**: 401 → `ZaloBotTokenException`, 408/429 → retry có backoff (`ZaloBotRetryableException`),
-  403 → retry đúng một lần, lỗi mạng → `ZaloBotNetworkException`.
+- **Phân loại lỗi chính thức (17 mã `400..503`)**: 401 → `ZaloBotTokenException`, 408/429 (hạn mức tháng)/503 (bảo trì) → retry có backoff (`ZaloBotRetryableException`),
+  403 (Internal server error) → retry đúng một lần, lỗi mạng → `ZaloBotNetworkException`, các mã non-retryable (`400`, `404`, `410`, `422`–`426`, `428`, `431`–`433`) → fail fast (`ApiRequestException`).
 - **Vệ sinh token**: token chỉ nằm trong URL request; mọi message exception và trích đoạn body đều đi qua `TokenSanitizer`.
 - **Parse phòng thủ**: payload lạ không bao giờ ném lỗi — update không nhận ra thành `ContentType.Unknown`.
 - **Không phụ thuộc NuGet nào**: chỉ dùng `System.Text.Json` có sẵn trong shared framework.
@@ -162,12 +181,16 @@ Push tag `vX.Y.Z` sẽ pack phiên bản `X.Y.Z`, tạo GitHub Release kèm `.nu
 bằng [Trusted Publishing] — GitHub cấp OIDC token, nuget.org đổi lấy API key tạm 1 giờ, **không lưu API key nào trong repo**.
 
 ```bash
-git tag v1.0.3 && git push origin v1.0.3
+git tag v1.0.4 && git push origin v1.0.4
 ```
+
+Xem chi tiết thay đổi qua từng phiên bản tại [CHANGELOG.md].
 
 ## 🗂 Tham khảo
 
 - [Tài liệu SDK chi tiết][src/Zalo.Bot/README.md] — wire contract, rich text, polling, lỗi & retry, cách thêm method mới
+- [Lịch sử thay đổi][CHANGELOG.md] — ghi chú phát hành và các thay đổi theo từng phiên bản
+- [Hướng dẫn cho contributor & AI agents][AGENTS.md] ([CLAUDE.md]) — cấu trúc repo, quy ước code và kiểm thử
 - [Zalo Bot API] — tài liệu chính thức ([bản offline][offline docs])
 - [Telegram.Bot] — thư viện gốc mà SDK được chuyển thể từ đó
 
@@ -187,6 +210,9 @@ git tag v1.0.3 && git push origin v1.0.3
 [Trusted Publishing]: https://learn.microsoft.com/nuget/nuget-org/trusted-publishing
 [Issues]: https://github.com/TanNhatCMS/Zalo.Bot/issues
 [src/Zalo.Bot/README.md]: src/Zalo.Bot/README.md
+[CHANGELOG.md]: CHANGELOG.md
+[AGENTS.md]: AGENTS.md
+[CLAUDE.md]: CLAUDE.md
 [offline docs]: docs
 [Test Coverage]: https://github.com/TanNhatCMS/Zalo.Bot/actions/workflows/coverage.yml
 [Build & Pack]: .github/workflows/nuget.yml
