@@ -4,6 +4,29 @@ Mọi thay đổi đáng chú ý của **Zalo.Bot** được ghi lại tại đ�
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-09
+
+### Added
+- **Hướng dẫn nâng cấp**: thêm [`UPGRADING.md`](UPGRADING.md) gồm hướng dẫn nâng cấp `v1.x → v2.0.0` dành cho lập trình viên và prompt nâng cấp tự động cho AI coding agent.
+- **Client & Options (`IZaloBotClient` / `ZaloBotClient` / `ZaloBotClientOptions`)**: thêm `LocalBotServer`, `BotId` (`long?` trích từ tiền tố số trước `:` trong token), `GlobalCancelToken` (qua tham số `CancellationToken cancellationToken = default` trước `TimeProvider?` trên cả 2 constructor của `ZaloBotClient`), `ExceptionsParser` (`IExceptionParser`, mặc định `DefaultExceptionParser`), và `TestApi(CancellationToken)`.
+- **Phân tích lỗi tùy biến & HTTP status (`Zalo.Bot.Exceptions`)**: thêm `IExceptionParser`, `DefaultExceptionParser`, và thuộc tính `RequestException.HttpStatusCode` (`HttpStatusCode?`) kèm các overload constructor tương ứng.
+- **Hệ thống `InputFile` & Serialization**: thêm `abstract class InputFile` (`InputFileUrl`, `InputFileStream`, `InputFileId`), `FileType` (`Zalo.Bot.Types.Enums`), các factory `InputFile.FromUri`, `InputFile.FromFileId`, `InputFile.FromString`, toán tử chuyển đổi ngầm từ `string`/`Uri`/`Stream`, `InputFileConverter`, `EnumConverter<TEnum>`, `IRequest.IsWebhookResponse`, và `FileRequestBase<TResponse>`.
+- **Source generation & Polling**: thêm `JsonBotSerializerContext` (tự động gắn vào `JsonBotAPI.Configure` khi reflection bị tắt để hỗ trợ AOT/trimming trên `net11.0`), và overload generic `ReceiveAsync<TUpdateHandler>()`.
+
+### Changed
+- **Breaking — Đồng bộ namespace (`Zalo.Bot.Exceptions`, `Zalo.Bot.Types.Enums`)**:
+  - Đổi namespace `Zalo.Bot.Errors` sang `Zalo.Bot.Exceptions` (chuyển thư mục `Errors/` → `Exceptions/`).
+  - Chuyển `ChatAction`, `ContentType` (cùng `FileType` mới) vào `Zalo.Bot.Types.Enums`.
+  - Đổi tên thuộc tính `Update.UpdateId` thành `Update.Id` (ánh xạ từ `update_id`).
+- **Breaking — Bỏ hậu tố `Async` trên API extension methods & thống nhất kiểu tham số**:
+  - Đổi tên 12 API method trên `IZaloBotClient` (`GetMe`, `GetUpdates`, `SendMessage`, `SendPhoto`, `SendSticker`, `SendVoice`, `SendFile`, `SendChatAction`, `SetWebhook`, `TestWebhook`, `DeleteWebhook`, `GetWebhookInfo`) và `DropPendingUpdates` (giữ nguyên `ReceiveAsync` và `StartReceiving`, cũng như các method của `ZaloBotLoginClient`).
+  - Thống nhất `SendPhoto`, `SendVoice`, `SendFile` (và `SendPhotoRequest.Photo`, `SendVoiceRequest.Voice`, `SendFileRequest.File`) nhận `InputFile`; `SendChatAction` / `SendChatActionRequest.Action` dùng enum `ChatAction` (`ChatAction.Typing`, `ChatAction.UploadPhoto`).
+  - `ZaloBotClientOptions` và `ZaloBotLoginClient` dùng `ArgumentException.ThrowIfNullOrWhiteSpace` khi kiểm tra token/zbsk rỗng.
+- **Kiểm thử & Analyzer**:
+  - Chuyển `tests/Zalo.Bot.UnitTests` từ NUnit + Shouldly sang **xUnit** (`xunit` `2.9.3`, `xunit.runner.visualstudio` `3.1.5`) và cấu trúc thư mục theo `Telegram.Bot.Tests.Unit` (`BaseUrlTests`, `BotIdTests`, `ChatIdTests`, `HttpContentTests`, `Polling/MockZaloBotClient`, `Serialization/*`, `EnumConverter/*`, `Requests/*`, `Exceptions/*`).
+  - Bật `AnalysisMode=AllEnabledByDefault`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild=true` trong [`Directory.Build.props`](Directory.Build.props) và `GenerateDocumentationFile=true` trong [`src/Zalo.Bot/Zalo.Bot.csproj`](src/Zalo.Bot/Zalo.Bot.csproj) (với `TreatWarningsAsErrors=true`, không phụ thuộc NuGet runtime).
+  - Cập nhật `VersionPrefix` lên `2.0.0` trong [`Directory.Build.props`](Directory.Build.props).
+
 ## [1.1.0] - 2026-12-09
 
 ### Added
@@ -57,7 +80,8 @@ Mọi thay đổi đáng chú ý của **Zalo.Bot** được ghi lại tại đ�
 - **Breaking**: Đổi tên gói, namespace, assembly và thư mục từ `ZaloBot.Sdk` sang `Zalo.Bot`.
 - Chuyển giấy phép sang MIT thuần kèm `NOTICE` và `LICENSE-Telegram.Bot.txt`.
 
-[Unreleased]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.2...v1.0.3
