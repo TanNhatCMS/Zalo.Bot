@@ -5,12 +5,23 @@ namespace Zalo.Bot.UnitTests;
 
 public class ErrorTaxonomyTests : ZaloBotClientTestBase
 {
-    [TestCase(400, ZaloErrorCategory.NonRetryable)]
-    [TestCase(401, ZaloErrorCategory.Token)]
-    [TestCase(403, ZaloErrorCategory.ServerRetry)]
-    [TestCase(404, ZaloErrorCategory.NonRetryable)]
-    [TestCase(408, ZaloErrorCategory.Retryable)]
-    [TestCase(429, ZaloErrorCategory.Retryable)]
+    [TestCase(ZaloErrorCode.BadRequest, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.Unauthorized, ZaloErrorCategory.Token)]
+    [TestCase(ZaloErrorCode.InternalServerError, ZaloErrorCategory.ServerRetry)]
+    [TestCase(ZaloErrorCode.NotFound, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.RequestTimeout, ZaloErrorCategory.Retryable)]
+    [TestCase(ZaloErrorCode.InvalidChatId, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.CannotMessageUser, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.ProhibitedContent, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.InvalidPhoto, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.InvalidSticker, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.TestWebhookLimitExceeded, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.InvalidVoice, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.QuotaExceeded, ZaloErrorCategory.Retryable)]
+    [TestCase(ZaloErrorCode.InvalidFileUrl, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.UnsupportedFileFormat, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.FileSizeExceeded, ZaloErrorCategory.NonRetryable)]
+    [TestCase(ZaloErrorCode.ServiceUnavailable, ZaloErrorCategory.Retryable)]
     public async Task Should_MapOfficialCodeToCategory_When_PlatformReturnsError(int errorCode, ZaloErrorCategory expectedCategory)
     {
         var handler = new FakeHttpMessageHandler();
@@ -129,8 +140,49 @@ public class ErrorTaxonomyTests : ZaloBotClientTestBase
         exception.Message.ShouldBe("internal error 2");
     }
 
+    [Test]
+    public async Task Should_SucceedOnSubsequentAttempt_When_503ThenOk()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.EnqueueJson("""{"ok":false,"error_code":503,"description":"maintenance"}""");
+        handler.EnqueueJson("""{"ok":true,"result":{"id":"1"}}""");
+        var client = CreateClient(handler);
+
+        var me = await client.GetMeAsync();
+
+        me.Id.ShouldBe("1");
+        handler.RequestCount.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task Should_ThrowRetryableExhausted_When_503OnEveryAttempt()
+    {
+        var handler = new FakeHttpMessageHandler();
+        handler.EnqueueJson("""{"ok":false,"error_code":503,"description":"maintenance 1"}""");
+        handler.EnqueueJson("""{"ok":false,"error_code":503,"description":"maintenance 2"}""");
+        handler.EnqueueJson("""{"ok":false,"error_code":503,"description":"maintenance 3"}""");
+        var client = CreateClient(handler);
+
+        var exception = await ThrowAsync<ZaloBotRetryableException>(() => client.GetMeAsync());
+
+        handler.RequestCount.ShouldBe(3);
+        exception.ErrorCode.ShouldBe(503);
+        exception.Category.ShouldBe(ZaloErrorCategory.Retryable);
+        exception.Message.ShouldBe("maintenance 3");
+    }
+
     [TestCase(400)]
     [TestCase(404)]
+    [TestCase(410)]
+    [TestCase(422)]
+    [TestCase(423)]
+    [TestCase(424)]
+    [TestCase(425)]
+    [TestCase(426)]
+    [TestCase(428)]
+    [TestCase(431)]
+    [TestCase(432)]
+    [TestCase(433)]
     public async Task Should_MakeSingleRequest_When_NonRetryableError(int errorCode)
     {
         var handler = new FakeHttpMessageHandler();
@@ -279,8 +331,12 @@ public class ErrorTaxonomyTests : ZaloBotClientTestBase
             client => client.GetUpdatesAsync(),
             client => client.SendMessageAsync("123", "hi"),
             client => client.SendPhotoAsync("123", "u"),
+            client => client.SendPhotoAsync("123", InputFile.FromBytes([1, 2], "p.jpg")),
             client => client.SendStickerAsync("123", "s"),
             client => client.SendVoiceAsync("123", "v"),
+            client => client.SendVoiceAsync("123", InputFile.FromBytes([1, 2], "v.aac")),
+            client => client.SendFileAsync("123", "https://example.com/doc.pdf"),
+            client => client.SendFileAsync("123", InputFile.FromBytes([1, 2], "doc.pdf")),
             client => client.SendChatActionAsync("123", ChatAction.Typing),
             client => client.SetWebhookAsync("https://app/hook", "s3cret-t0ken"),
             client => client.TestWebhookAsync(),

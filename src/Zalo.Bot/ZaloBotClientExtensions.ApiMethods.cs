@@ -2,12 +2,15 @@ using Zalo.Bot.Requests;
 
 namespace Zalo.Bot;
 
-/// <summary>Provides extension methods for <see cref="IZaloBotClient"/> that map to the 11 methods
+/// <summary>Provides extension methods for <see cref="IZaloBotClient"/> that map to the 12 methods
 /// the Zalo Bot API exposes.</summary>
 public static partial class ZaloBotClientExtensions
 {
-    /// <summary>Maximum length of sendMessage text accepted by the platform</summary>
+    /// <summary>Maximum length of sendMessage text and media captions accepted by the platform</summary>
     public const int MaxMessageTextLength = 2000;
+
+    /// <summary>Maximum length of sendFile <c>file_name</c> accepted by the platform</summary>
+    public const int MaxFileNameLength = 255;
 
     /// <summary>Use this method to test your bot's access token and get basic information about it.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
@@ -60,16 +63,40 @@ public static partial class ZaloBotClientExtensions
         }, cancellationToken);
     }
 
-    /// <summary>Use this method to send photos.</summary>
+    /// <summary>Use this method to send photos to a 1-1 or group chat using a URL or uploaded file id.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
-    /// <param name="chatId">Unique identifier for the target chat.</param>
-    /// <param name="photo">Photo to send: an HTTP URL or an id of a photo already uploaded to the platform.</param>
-    /// <param name="caption">Optional caption 1–2000 characters sent along with the photo.</param>
+    /// <param name="chatId">Unique identifier for the target chat (user or group).</param>
+    /// <param name="photo">Photo to send: a public HTTPS URL (JPEG/PNG/WebP, max 2MB) or an id of a photo already uploaded to the platform.</param>
+    /// <param name="caption">Optional caption (up to 2000 characters) sent along with the photo.</param>
     /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
     /// <returns>On success, the sent <see cref="Message"/> is returned.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="photo"/> is empty/whitespace or <paramref name="caption"/> exceeds 2000 characters.</exception>
     public static Task<Message> SendPhotoAsync(this IZaloBotClient botClient, ChatId chatId, string photo,
         string? caption = default, CancellationToken cancellationToken = default)
-        => botClient.SendRequest(new SendPhotoRequest { ChatId = chatId, Photo = photo, Caption = caption }, cancellationToken);
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(photo);
+        ValidateOptionalLength(caption, MaxMessageTextLength, nameof(caption), "Caption");
+
+        return botClient.SendRequest(new SendPhotoRequest { ChatId = chatId, Photo = photo, Caption = caption }, cancellationToken);
+    }
+
+    /// <summary>Use this method to upload and send a photo directly via <c>multipart/form-data</c> to a 1-1 or group chat.</summary>
+    /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
+    /// <param name="chatId">Unique identifier for the target chat (user or group).</param>
+    /// <param name="photo">Photo file to upload (JPEG/PNG/WebP, max 10MB).</param>
+    /// <param name="caption">Optional caption (up to 2000 characters) sent along with the photo.</param>
+    /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
+    /// <returns>On success, the sent <see cref="Message"/> is returned.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="photo"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="caption"/> exceeds 2000 characters.</exception>
+    public static Task<Message> SendPhotoAsync(this IZaloBotClient botClient, ChatId chatId, InputFile photo,
+        string? caption = default, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(photo);
+        ValidateOptionalLength(caption, MaxMessageTextLength, nameof(caption), "Caption");
+
+        return botClient.SendRequest(new SendPhotoRequest { ChatId = chatId, PhotoFile = photo, Caption = caption }, cancellationToken);
+    }
 
     /// <summary>Use this method to send stickers.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
@@ -81,15 +108,78 @@ public static partial class ZaloBotClientExtensions
         CancellationToken cancellationToken = default)
         => botClient.SendRequest(new SendStickerRequest { ChatId = chatId, Sticker = sticker }, cancellationToken);
 
-    /// <summary>Use this method to send voice messages.</summary>
+    /// <summary>Use this method to send voice messages (.aac, max 16MB) to a 1-1 or group chat using a URL.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
-    /// <param name="chatId">Unique identifier for the target chat (docs: chỉ hỗ trợ chat 1-1, không hỗ trợ nhóm).</param>
-    /// <param name="voiceUrl">HTTP URL of the .aac file to send (docs apis/sendVoice: bắt buộc đuôi .aac).</param>
+    /// <param name="chatId">Unique identifier for the target chat (user or group).</param>
+    /// <param name="voiceUrl">Public HTTPS URL of the .aac file to send (docs apis/sendVoice: bắt buộc đuôi .aac, tối đa 16MB).</param>
     /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
     /// <returns>On success, the sent <see cref="Message"/> is returned.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="voiceUrl"/> is null, empty, or whitespace.</exception>
     public static Task<Message> SendVoiceAsync(this IZaloBotClient botClient, ChatId chatId, string voiceUrl,
         CancellationToken cancellationToken = default)
-        => botClient.SendRequest(new SendVoiceRequest { ChatId = chatId, VoiceUrl = voiceUrl }, cancellationToken);
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(voiceUrl);
+
+        return botClient.SendRequest(new SendVoiceRequest { ChatId = chatId, VoiceUrl = voiceUrl }, cancellationToken);
+    }
+
+    /// <summary>Use this method to upload and send a voice message (.aac, max 16MB) directly via <c>multipart/form-data</c> to a 1-1 or group chat.</summary>
+    /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
+    /// <param name="chatId">Unique identifier for the target chat (user or group).</param>
+    /// <param name="voice">AAC voice file (.aac, max 16MB) to upload.</param>
+    /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
+    /// <returns>On success, the sent <see cref="Message"/> is returned.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="voice"/> is <see langword="null"/>.</exception>
+    public static Task<Message> SendVoiceAsync(this IZaloBotClient botClient, ChatId chatId, InputFile voice,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(voice);
+
+        return botClient.SendRequest(new SendVoiceRequest { ChatId = chatId, Voice = voice }, cancellationToken);
+    }
+
+    /// <summary>Use this method to send files (documents, archives, images, audio/video) to a 1-1 or group chat using a URL.</summary>
+    /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
+    /// <param name="chatId">Unique identifier for the target chat (user or group).</param>
+    /// <param name="fileUrl">Public HTTPS URL pointing directly to the file (max 20MB).</param>
+    /// <param name="fileName">Optional display name for the file (up to 255 characters).</param>
+    /// <param name="caption">Optional caption (up to 2000 characters) sent along with the file.</param>
+    /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
+    /// <returns>On success, the sent <see cref="Message"/> is returned.</returns>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="fileUrl"/> is empty/whitespace, <paramref name="fileName"/> exceeds 255 characters, or <paramref name="caption"/> exceeds 2000 characters.</exception>
+    public static Task<Message> SendFileAsync(this IZaloBotClient botClient, ChatId chatId, string fileUrl,
+        string? fileName = default, string? caption = default, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(fileUrl);
+        ValidateOptionalLength(fileName, MaxFileNameLength, nameof(fileName), "File name");
+        ValidateOptionalLength(caption, MaxMessageTextLength, nameof(caption), "Caption");
+
+        return botClient.SendRequest(
+            new SendFileRequest { ChatId = chatId, FileUrl = fileUrl, FileName = fileName, Caption = caption },
+            cancellationToken);
+    }
+
+    /// <summary>Use this method to upload and send a file directly via <c>multipart/form-data</c> to a 1-1 or group chat.</summary>
+    /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
+    /// <param name="chatId">Unique identifier for the target chat (user or group).</param>
+    /// <param name="file">File to upload (max 50MB).</param>
+    /// <param name="fileName">Optional display name for the file (up to 255 characters).</param>
+    /// <param name="caption">Optional caption (up to 2000 characters) sent along with the file.</param>
+    /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
+    /// <returns>On success, the sent <see cref="Message"/> is returned.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="file"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Thrown when <paramref name="fileName"/> exceeds 255 characters or <paramref name="caption"/> exceeds 2000 characters.</exception>
+    public static Task<Message> SendFileAsync(this IZaloBotClient botClient, ChatId chatId, InputFile file,
+        string? fileName = default, string? caption = default, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        ValidateOptionalLength(fileName, MaxFileNameLength, nameof(fileName), "File name");
+        ValidateOptionalLength(caption, MaxMessageTextLength, nameof(caption), "Caption");
+
+        return botClient.SendRequest(
+            new SendFileRequest { ChatId = chatId, File = file, FileName = fileName, Caption = caption },
+            cancellationToken);
+    }
 
     /// <summary>Use this method when you need to tell the user that something is happening on the bot's side.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
@@ -122,17 +212,17 @@ public static partial class ZaloBotClientExtensions
         return botClient.SendRequest(new SetWebhookRequest { Url = url, SecretToken = secretToken }, cancellationToken);
     }
 
-    /// <summary>Use this method to verify webhook delivery works end to end.</summary>
+    /// <summary>Use this method to verify webhook delivery works end to end. Daily rate limits apply (error <c>426</c>).</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
     /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
-    /// <returns>On success, <see langword="true"/> is returned.</returns>
-    public static Task<bool> TestWebhookAsync(this IZaloBotClient botClient, CancellationToken cancellationToken = default)
+    /// <returns>On success, a <see cref="WebhookVerification"/> describing the verification outcome (<c>Ok</c>, <c>Url</c>, <c>Outcome</c>, <c>Hint</c>).</returns>
+    public static Task<WebhookVerification> TestWebhookAsync(this IZaloBotClient botClient, CancellationToken cancellationToken = default)
         => botClient.SendRequest(new TestWebhookRequest(), cancellationToken);
 
     /// <summary>Use this method to remove webhook integration if you decide to switch back to getUpdates.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
     /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
-    /// <returns>On success, <see langword="true"/> is returned.</returns>
+    /// <returns>On success, <see langword="true"/> is returned (handles both boolean results and <c>{ url: "", updated_at }</c> objects).</returns>
     public static Task<bool> DeleteWebhookAsync(this IZaloBotClient botClient, CancellationToken cancellationToken = default)
         => botClient.SendRequest(new DeleteWebhookRequest(), cancellationToken);
 
@@ -142,4 +232,12 @@ public static partial class ZaloBotClientExtensions
     /// <returns>On success, a <see cref="WebhookInfo"/> object is returned (<see langword="null"/> for non-object payloads).</returns>
     public static async Task<WebhookInfo?> GetWebhookInfoAsync(this IZaloBotClient botClient, CancellationToken cancellationToken = default)
         => await botClient.SendRequest(new GetWebhookInfoRequest(), cancellationToken).ConfigureAwait(false);
+
+    private static void ValidateOptionalLength(string? value, int maxLength, string paramName, string label)
+    {
+        if (value is not null && value.Length > maxLength)
+        {
+            throw new ArgumentException($"{label} must not exceed {maxLength} characters.", paramName);
+        }
+    }
 }

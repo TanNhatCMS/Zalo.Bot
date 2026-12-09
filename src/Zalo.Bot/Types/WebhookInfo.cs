@@ -18,6 +18,10 @@ public partial class WebhookInfo
     [JsonPropertyName("last_error_date")]
     [JsonConverter(typeof(UnixDateTimeConverter))]
     public DateTime? LastErrorDate { get; set; }
+
+    /// <summary>Unix milliseconds of when the webhook was last updated</summary>
+    [JsonPropertyName("updated_at")]
+    public long? UpdatedAt { get; set; }
 }
 
 /// <summary>setWebhook result per docs bot.zapps.me: platform pings the URL immediately and
@@ -38,7 +42,7 @@ public sealed class SetWebhookResult
     public WebhookVerification? Verification { get; set; }
 }
 
-/// <summary>Verification block inside a setWebhook result.</summary>
+/// <summary>Verification result returned inside a <c>setWebhook</c> result or directly by <c>testWebhook</c>.</summary>
 public sealed class WebhookVerification
 {
     /// <summary>True when the endpoint responded successfully to the platform's check request</summary>

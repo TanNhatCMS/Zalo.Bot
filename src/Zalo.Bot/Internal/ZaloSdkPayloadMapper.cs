@@ -45,34 +45,47 @@ internal static class ZaloSdkPayloadMapper
         var text = TryGetString(message, "text") ?? TryGetString(message, "caption");
         update.Text = text;
         update.MessageType = TryGetString(message, "message_type");
+        update.FileUrl = TryGetString(message, "file_url");
+        update.FileName = TryGetString(message, "file_name");
+        update.FileSize = TryGetLong(message, "file_size");
+        update.LinkUrl = TryGetString(message, "link_url");
+        update.Title = TryGetString(message, "title");
+        update.Description = TryGetString(message, "description");
+        update.ThumbnailUrl = TryGetString(message, "thumbnail_url");
 
-        // Docs 22/10/2026: message_type (CHAT_TEXT/CHAT_PHOTO/CHAT_STICKER/CHAT_VOICE) là nguồn phân loại tin cậy nhất;
-        // thiếu hoặc giá trị lạ → suy luận theo trường có mặt (tương thích payload cũ).
+        // Docs 7/12/2026: message_type (CHAT_TEXT/CHAT_PHOTO/CHAT_STICKER/CHAT_VOICE/CHAT_FILE/CHAT_LINK)
+        // là nguồn phân loại tin cậy nhất; thiếu hoặc giá trị lạ → suy luận theo trường có mặt (tương thích payload cũ).
         var classified = update.MessageType switch
         {
             "CHAT_TEXT" => SetText(update),
             "CHAT_PHOTO" => SetMedia(update, ContentType.Photo, PhotoUrl(message)),
             "CHAT_STICKER" => SetMedia(update, ContentType.Sticker, StickerUrl(message)),
             "CHAT_VOICE" => SetMedia(update, ContentType.Voice, TryGetString(message, "voice_url")),
+            "CHAT_FILE" => SetMedia(update, ContentType.File, update.FileUrl),
+            "CHAT_LINK" => SetLink(update),
             _ => false,
         };
 
         if (!classified)
         {
-            if (text is not null && !HasPhoto(message))
-            {
-                update.ContentType = ContentType.Text;
-            }
-            else if (HasPhoto(message))
+            if (HasPhoto(message))
             {
                 // Ảnh (kể cả có caption): Text giữ caption, MediaUrl là ảnh — photo_url (docs mới) hoặc photo (cũ).
                 SetMedia(update, ContentType.Photo, PhotoUrl(message));
+            }
+            else if (HasFile(message, update.EventName))
+            {
+                SetMedia(update, ContentType.File, update.FileUrl);
+            }
+            else if (HasLink(message, update.EventName))
+            {
+                SetLink(update);
             }
             else if (message.TryGetProperty("voice_url", out var voiceUrl))
             {
                 SetMedia(update, ContentType.Voice, ExtractUrl(voiceUrl));
             }
-            else if (message.TryGetProperty("sticker", out _))
+            else if (message.TryGetProperty("sticker", out _) || message.TryGetProperty("sticker_url", out _))
             {
                 SetMedia(update, ContentType.Sticker, StickerUrl(message));
             }
@@ -80,6 +93,10 @@ internal static class ZaloSdkPayloadMapper
             {
                 update.ContentType = ContentType.ChatAction;
                 update.MediaUrl = null;
+            }
+            else if (text is not null)
+            {
+                update.ContentType = ContentType.Text;
             }
         }
 
@@ -114,7 +131,7 @@ internal static class ZaloSdkPayloadMapper
         };
     }
 
-    /// <summary>Parses a sendMessage/sendPhoto/sendSticker/sendVoice result. Malformed payloads never throw.
+    /// <summary>Parses a sendMessage/sendPhoto/sendSticker/sendVoice/sendFile result. Malformed payloads never throw.
     /// RawJson keeps the original result JSON for audit logging.</summary>
     public static Message ParseMessage(JsonElement element)
     {
@@ -127,6 +144,10 @@ internal static class ZaloSdkPayloadMapper
         {
             MessageId = TryGetString(element, "message_id"),
             Date = TryGetLong(element, "date"),
+            MessageType = TryGetString(element, "message_type"),
+            FileName = TryGetString(element, "file_name"),
+            FileSize = TryGetLong(element, "file_size"),
+            Caption = TryGetString(element, "caption"),
         };
         try
         {
@@ -154,6 +175,24 @@ internal static class ZaloSdkPayloadMapper
             PendingUpdateCount = TryGetLong(element, "pending_update_count"),
             LastErrorMessage = TryGetString(element, "last_error_message"),
             LastErrorDate = TryGetUnixSecondsDateTime(element, "last_error_date"),
+            UpdatedAt = TryGetLong(element, "updated_at"),
+        };
+    }
+
+    /// <summary>Parses a <see cref="WebhookVerification"/> block from a testWebhook or setWebhook response.</summary>
+    public static WebhookVerification ParseWebhookVerification(JsonElement element)
+    {
+        if (element.ValueKind != JsonValueKind.Object)
+        {
+            return new WebhookVerification { Ok = ParseBool(element) };
+        }
+
+        return new WebhookVerification
+        {
+            Ok = element.TryGetProperty("ok", out var ok) ? ParseBool(ok) : null,
+            Url = TryGetString(element, "url"),
+            Outcome = TryGetString(element, "outcome"),
+            Hint = TryGetString(element, "hint"),
         };
     }
 
@@ -167,13 +206,7 @@ internal static class ZaloSdkPayloadMapper
         }
 
         var verification = element.TryGetProperty("verification", out var v) && v.ValueKind == JsonValueKind.Object
-            ? new WebhookVerification
-            {
-                Ok = v.TryGetProperty("ok", out var ok) ? ParseBool(ok) : null,
-                Url = TryGetString(v, "url"),
-                Outcome = TryGetString(v, "outcome"),
-                Hint = TryGetString(v, "hint"),
-            }
+            ? ParseWebhookVerification(v)
             : null;
 
         return new SetWebhookResult
@@ -207,17 +240,33 @@ internal static class ZaloSdkPayloadMapper
         return true;
     }
 
+    private static bool SetLink(Update update)
+    {
+        update.ContentType = ContentType.Link;
+        return true;
+    }
+
     private static bool HasPhoto(JsonElement message)
         => message.TryGetProperty("photo_url", out _) || message.TryGetProperty("photo", out _);
+
+    private static bool HasFile(JsonElement message, string? eventName)
+        => message.TryGetProperty("file_url", out _)
+            || message.TryGetProperty("file_name", out _)
+            || string.Equals(eventName, "message.file.received", StringComparison.Ordinal);
+
+    private static bool HasLink(JsonElement message, string? eventName)
+        => message.TryGetProperty("link_url", out _)
+            || string.Equals(eventName, "message.link.received", StringComparison.Ordinal);
 
     /// <summary>photo_url (docs 22/10/2026) hoặc photo (payload cũ: string URL hoặc object có url).</summary>
     private static string? PhotoUrl(JsonElement message)
         => TryGetString(message, "photo_url")
             ?? (message.TryGetProperty("photo", out var photo) ? ExtractUrl(photo) : null);
 
-    /// <summary>Docs: sticker là mã, url là ảnh hiển thị — url ưu tiên, mã sticker chỉ là fallback.</summary>
+    /// <summary>Docs 7/12/2026: sticker_url là ảnh hiển thị (url cũ làm fallback), sticker là mã.</summary>
     private static string? StickerUrl(JsonElement message)
-        => TryGetString(message, "url")
+        => TryGetString(message, "sticker_url")
+            ?? TryGetString(message, "url")
             ?? (message.TryGetProperty("sticker", out var sticker) ? ExtractUrl(sticker) : null);
 
     /// <summary>Extracts a media URL from a property that may be a string or an object with a "url" field.</summary>

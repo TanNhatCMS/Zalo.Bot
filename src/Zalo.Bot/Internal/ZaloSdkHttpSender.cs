@@ -1,11 +1,13 @@
+using System.Net.Http.Json;
 using Zalo.Bot.Args;
+using Zalo.Bot.Requests;
 
 namespace Zalo.Bot.Internal;
 
-/// <summary>Core HTTP pipeline: POST {BaseUrl}/bot{token}/{method} with a JSON body, parse the
-/// {"ok",result,error_code,description} wrapper, apply the retry taxonomy (408/429 retry with
-/// exponential backoff, 403 retry exactly once, 400/401/404 never) and enforce token hygiene
-/// (FR-007/FR-008/FR-009). Exceptions never contain the access token or the request URL.</summary>
+/// <summary>Core HTTP pipeline: POST {BaseUrl}/bot{token}/{method} with a JSON or multipart/form-data body,
+/// parse the {"ok",result,error_code,description} wrapper, apply the retry taxonomy (408/429/503 retry with
+/// exponential backoff, 403 retry exactly once, 400/401/404 and client/validation codes never) and enforce token
+/// hygiene (FR-007/FR-008/FR-009). Exceptions never contain the access token or the request URL.</summary>
 internal sealed class ZaloSdkHttpSender
 {
     private readonly HttpClient _httpClient;
@@ -45,7 +47,7 @@ internal sealed class ZaloSdkHttpSender
 
             if (success)
             {
-                var mapped = MapResult<TResponse>(result, hasResult);
+                var mapped = MapResult<TResponse>(result, hasResult, request);
                 // Audit: gắn JSON body đã gửi và ApiResponse JSON nhận về từ platform để log theo message
                 if (mapped is Message message)
                 {
@@ -220,15 +222,23 @@ internal sealed class ZaloSdkHttpSender
         }
     }
 
-    /// <summary>Serialize a request to the JSON body it sends — same options as <see cref="RequestBase.ToHttpContent"/>.
-    /// Parameterless requests (testWebhook...) return null (no body). Never contains the token.</summary>
+    /// <summary>Serialize a request to the JSON body it sends — same options as <see cref="RequestBase{TResponse}.ToHttpContent"/>.
+    /// Parameterless and multipart upload requests return null. Never contains the token.</summary>
     private static string? SerializeRequest(IRequest request)
-        => request.ToHttpContent() is null
-            ? null // parameterless (testWebhook...) — no body
-            : JsonSerializer.Serialize(request, request.GetType(), JsonBotAPI.Options);
+    {
+        if (request is IAuditableRequest auditable)
+        {
+            return auditable.ToAuditRequestJson();
+        }
+
+        using var content = request.ToHttpContent();
+        return content is JsonContent
+            ? JsonSerializer.Serialize(request, request.GetType(), JsonBotAPI.Options)
+            : null;
+    }
 
     /// <summary>Maps the `result` element to <typeparamref name="TResponse"/> defensively.</summary>
-    private static TResponse MapResult<TResponse>(JsonElement result, bool hasResult)
+    private static TResponse MapResult<TResponse>(JsonElement result, bool hasResult, IRequest request)
     {
         if (typeof(TResponse) == typeof(Update[]))
         {
@@ -249,13 +259,25 @@ internal sealed class ZaloSdkHttpSender
             // ok=true without result: treat boolean operations as succeeded, others as no data.
             if (typeof(TResponse) == typeof(bool)) return (TResponse)(object)true;
             if (typeof(TResponse) == typeof(SetWebhookResult)) return (TResponse)(object)new SetWebhookResult();
+            if (typeof(TResponse) == typeof(WebhookVerification)) return (TResponse)(object)new WebhookVerification { Ok = true };
             return default(TResponse)!;
         }
 
         if (typeof(TResponse) == typeof(User)) return (TResponse)(object)ZaloSdkPayloadMapper.ParseUser(result);
         if (typeof(TResponse) == typeof(Message)) return (TResponse)(object)ZaloSdkPayloadMapper.ParseMessage(result);
         if (typeof(TResponse) == typeof(WebhookInfo)) return (TResponse)(object)ZaloSdkPayloadMapper.ParseWebhookInfo(result)!;
-        if (typeof(TResponse) == typeof(bool)) return (TResponse)(object)ZaloSdkPayloadMapper.ParseBool(result);
+        if (typeof(TResponse) == typeof(WebhookVerification)) return (TResponse)(object)ZaloSdkPayloadMapper.ParseWebhookVerification(result);
+        if (typeof(TResponse) == typeof(bool))
+        {
+            if (request is DeleteWebhookRequest && result.ValueKind == JsonValueKind.Object)
+            {
+                return (TResponse)(object)(!result.TryGetProperty("url", out var urlEl)
+                    || urlEl.ValueKind == JsonValueKind.Null
+                    || (urlEl.ValueKind == JsonValueKind.String && string.IsNullOrEmpty(urlEl.GetString())));
+            }
+
+            return (TResponse)(object)ZaloSdkPayloadMapper.ParseBool(result);
+        }
         if (typeof(TResponse) == typeof(SetWebhookResult)) return (TResponse)(object)ZaloSdkPayloadMapper.ParseSetWebhookResult(result);
 
         return result.Deserialize<TResponse>(JsonBotAPI.Options)!;

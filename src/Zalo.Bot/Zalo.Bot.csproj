@@ -3,7 +3,7 @@
   <!--
     Zalo.Bot — Zalo Bot API client for .NET.
     Adapted from Telegram.Bot (MIT) https://github.com/TelegramBots/Telegram.Bot — see LICENSE-Telegram.Bot.txt.
-    Pruned to the 11 methods the Zalo Bot API exposes and extended with an official-error-code
+    Pruned to the 12 methods the Zalo Bot API exposes and extended with an official-error-code
     taxonomy, retry/backoff pipeline and access-token hygiene (token never appears in exceptions).
     Leaf project: references no other solution project and no NuGet packages
     (System.Text.Json is part of the net11.0 shared framework).
@@ -17,7 +17,7 @@
   <PropertyGroup Label="Package">
     <IsPackable>true</IsPackable>
     <PackageId>Zalo.Bot</PackageId>
-    <Description>Zalo Bot API client for .NET — 11 API methods, official error-code taxonomy, retry/backoff pipeline, long polling and access-token hygiene.</Description>
+    <Description>Zalo Bot API client for .NET — 12 API methods, official error-code taxonomy, retry/backoff pipeline, long polling and access-token hygiene.</Description>
     <PackageTags>zalo;zalo-bot;bot;sdk;api-client</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>

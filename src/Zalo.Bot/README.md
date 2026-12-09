@@ -1,9 +1,9 @@
 # Zalo.Bot
 
 Independent .NET 11 client library for the **Zalo Bot API** (docs: <https://bot.zapps.me/docs>;
-offline copy in [docs/](https://github.com/TanNhatCMS/Zalo.Bot/tree/main/docs) — scraped 2026-09-14, all 21 pages incl. 11 API references).
+offline copy in [docs/](https://github.com/TanNhatCMS/Zalo.Bot/tree/main/docs) — scraped 2026-12-09, all 23 pages incl. 12 API references).
 Adapted from [Telegram.Bot](https://github.com/TelegramBots/Telegram.Bot) (MIT — see
-`LICENSE-Telegram.Bot.txt`), pruned to the **11 methods** the Zalo Bot API exposes, and extended
+`LICENSE-Telegram.Bot.txt`), pruned to the **12 methods** the Zalo Bot API exposes, and extended
 with an official-error-code taxonomy, a retry/backoff pipeline and access-token hygiene.
 
 **Zero external dependencies**: references no NuGet packages (`System.Text.Json`
@@ -27,7 +27,7 @@ Message sent = await client.SendMessageAsync("5128471675483426707", "Hello bot")
 ## QR login (get a bot token without storing one)
 
 `ZaloBotLoginClient` ports the QR login flow from openclaw-zaloclawbot
-(`packages/plugin/src/auth/login-qr.ts`). It is **not** one of the 11 Bot API methods: it talks
+(`packages/plugin/src/auth/login-qr.ts`). It is **not** one of the 12 Bot API methods: it talks
 to the Zalo session service at `https://bot.zaloplatforms.com/agent/*` and needs no bot token —
 that is why it is a separate client, not a method on `ZaloBotClient`.
 
@@ -103,38 +103,89 @@ Extension methods live in `ZaloBotClientExtensions.ApiMethods.cs`; request objec
 result types in `Types/`. HTTP verb per docs/call-api: **GET for read APIs, POST for writes** (the
 platform supports both verbs for every API — see "Call API conventions" below).
 
-| API method       | Verb | Extension                                 | Returns            |
-| ---------------- | ---- | ----------------------------------------- | ------------------ |
-| `getMe`          | GET  | `GetMeAsync()`                            | `User`             |
-| `getUpdates`     | POST | `GetUpdatesAsync(offset, timeoutSeconds, limit)` | `Update[]`  |
-| `sendMessage`    | POST | `SendMessageAsync(chatId, text, parseMode?, textStyles?, ct)` | `Message` |
-| `sendPhoto`      | POST | `SendPhotoAsync(chatId, photo)`           | `Message`          |
-| `sendSticker`    | POST | `SendStickerAsync(chatId, sticker)`       | `Message`          |
-| `sendVoice`      | POST | `SendVoiceAsync(chatId, voice)`           | `Message`          |
-| `sendChatAction` | POST | `SendChatActionAsync(chatId, action)`     | `bool`             |
-| `setWebhook`     | POST | `SetWebhookAsync(url, secretToken?)`      | `SetWebhookResult` |
-| `testWebhook`    | POST | `TestWebhookAsync()`                      | `bool`             |
-| `deleteWebhook`  | POST | `DeleteWebhookAsync()`                    | `bool`             |
-| `getWebhookInfo` | GET  | `GetWebhookInfoAsync()`                   | `WebhookInfo?`     |
+| API method       | Verb | Extension                                                      | Returns               |
+| ---------------- | ---- | -------------------------------------------------------------- | --------------------- |
+| `getMe`          | GET  | `GetMeAsync()`                                                 | `User`                |
+| `getUpdates`     | POST | `GetUpdatesAsync(offset, timeoutSeconds, limit)`               | `Update[]`            |
+| `sendMessage`    | POST | `SendMessageAsync(chatId, text, parseMode?, textStyles?, ct)`  | `Message`             |
+| `sendPhoto`      | POST | `SendPhotoAsync(chatId, photo, caption?)` (`string` / `InputFile`) | `Message`         |
+| `sendSticker`    | POST | `SendStickerAsync(chatId, sticker)`                            | `Message`             |
+| `sendVoice`      | POST | `SendVoiceAsync(chatId, voice)` (`string` / `InputFile`)       | `Message`             |
+| `sendFile`       | POST | `SendFileAsync(chatId, file, fileName?, caption?)` (`string` / `InputFile`) | `Message`|
+| `sendChatAction` | POST | `SendChatActionAsync(chatId, action)`                          | `bool`                |
+| `setWebhook`     | POST | `SetWebhookAsync(url, secretToken?)`                           | `SetWebhookResult`    |
+| `testWebhook`    | POST | `TestWebhookAsync()`                                           | `WebhookVerification` |
+| `deleteWebhook`  | POST | `DeleteWebhookAsync()`                                         | `bool`                |
+| `getWebhookInfo` | GET  | `GetWebhookInfoAsync()`                                        | `WebhookInfo?`        |
 
 `Message` (result of `send*` calls) carries what the platform guarantees — `MessageId` (**string**)
-and `Date` (epoch **milliseconds**) — plus audit helpers `RawJson` (platform result JSON) and
-`RequestJson` (the body the SDK sent), both token-free. Extra/unknown fields from the platform are
-ignored, never throw.
+and `Date` (epoch **milliseconds**) — plus optional `sendFile` fields (`MessageType`, `FileName`,
+`FileSize`, `Caption`) and audit helpers `RawJson` (platform result JSON) and `RequestJson` (the JSON
+body the SDK sent, or `null` for parameterless / `multipart/form-data` requests), both token-free.
+Extra/unknown fields from the platform are ignored, never throw.
+
+`TestWebhookAsync()` returns `Task<WebhookVerification>` (`Ok`, `Url`, `Outcome`, `Hint`) covering
+all 7 documented `WebhookOutcome` values (`webhook.ok`, `webhook.http.403`, `webhook.http.404`,
+`webhook.http.5xx`, `webhook.http.other`, `webhook.err.tls`, `webhook.err.unreachable`). Exceeding
+the daily `testWebhook` rate limit returns `"ok": false` with `error_code: 426`.
+
+### Sending files & media (URL and `multipart/form-data`)
+
+`SendPhotoAsync`, `SendVoiceAsync`, and `SendFileAsync` accept either a public HTTPS URL (`string`)
+or an `InputFile` uploaded directly as `multipart/form-data` (`InputFile.FromFile`,
+`InputFile.FromStream`, or `InputFile.FromBytes`). URL and `InputFile` are mutually exclusive on the
+underlying request (`ArgumentException` is thrown if both or neither are set). `InputFile` is
+retry-safe: seekable streams are rewound via a non-disposing wrapper, while non-seekable streams and
+file paths are buffered once across retries.
+
+```csharp
+using Zalo.Bot.Types;
+
+// sendFile via public HTTPS URL (max 20 MB)
+Message urlFile = await client.SendFileAsync(
+    chatId: "5128471675483426707",
+    fileUrl: "https://example.com/bao-cao.pdf",
+    fileName: "bao-cao.pdf",
+    caption: "Báo cáo tháng 8");
+
+// sendFile via multipart/form-data upload (max 50 MB)
+Message localFile = await client.SendFileAsync(
+    chatId: "5128471675483426707",
+    file: InputFile.FromFile("./bao-cao.pdf"),
+    caption: "Báo cáo tháng 8");
+
+// sendPhoto & sendVoice via multipart/form-data
+await client.SendPhotoAsync("5128471675483426707", InputFile.FromBytes(pngBytes, "chart.png", "image/png"), caption: "Chart");
+await client.SendVoiceAsync("5128471675483426707", InputFile.FromStream(aacStream, "audio.aac", "audio/aac"));
+```
+
+Platform limits & chat support:
+- **`sendPhoto`**: supports 1-1 and group chats; JPEG, PNG, and WebP only; max **2 MB** via `photo` URL
+  or **10 MB** via `multipart/form-data` upload (`photo` field); optional `caption` (1–2000 chars);
+  invalid images return error `424`.
+- **`sendVoice`**: supports **both 1-1 and group chats** (no longer 1-1 only); `.aac` audio only,
+  max **16 MB**, no caption; sent via `voice_url` (HTTPS) or `multipart/form-data` (`voice` field);
+  invalid audio returns error `428`.
+- **`sendFile`**: supports 1-1 and group chats; max **20 MB** via `file_url` or **50 MB** via
+  `multipart/form-data` (`file` field); optional `file_name` (<= 255 chars) and `caption` (<= 2000 chars);
+  supports documents, archives, images, and audio/video; errors: `431` (`file_url` invalid),
+  `432` (unsupported format), `433` (size exceeded).
 
 ## Call API conventions (docs bot.zapps.me/docs/call-api)
 
 - **URL format**: `https://bot-api.zaloplatforms.com/bot{token}/{methodName}` — token sits directly
   after `/bot` (no separator). HTTPS only. `ZaloBotClientOptions` enforces this shape.
-- **Method names are case-sensitive** — `sendMessage` ≠ `sendmessage`. The 11 names above are
+- **Method names are case-sensitive** — `sendMessage` ≠ `sendmessage`. The 12 names above are
   pinned by `ApiConventionsTests` (each verified against `bot.zapps.me/docs/apis/<name>/`).
 - **HTTP verbs**: the platform accepts GET **and** POST for every API, and recommends GET when
   retrieving data. SDK mapping: pure parameterless reads (`getMe`, `getWebhookInfo`) use **GET**
   (base class `ParameterlessGetRequest<TResult>`); everything else — including `getUpdates`
   (long-poll, its docs page specifies POST) — uses **POST**. The sender honors `IRequest.HttpMethod`.
 - **Parameter passing**: the platform accepts query string, form-urlencoded, JSON and
-  multipart/form-data (uploads). The SDK always sends **`application/json; charset=utf-8`**
-  (UTF-8 is mandatory) — none of the 11 methods need file upload (media is referenced by URL/id).
+  `multipart/form-data` (file uploads only for `sendPhoto`, `sendVoice`, and `sendFile`). The SDK
+  sends **`application/json; charset=utf-8`** (UTF-8 is mandatory) for JSON calls and
+  **`multipart/form-data`** when an `InputFile` is supplied to `SendPhotoAsync`, `SendVoiceAsync`, or
+  `SendFileAsync`.
 - **Response envelope**: `{ok, result, error_code, description}` — parsing rules in "Wire contract"
   below.
 - **getUpdates vs webhook are mutually exclusive** (docs/apis/getUpdates): if a webhook is
@@ -144,7 +195,8 @@ ignored, never throw.
 ## Wire contract
 
 - URL: `{BaseUrl}/bot{Token}/{methodName}` — GET for read APIs (`getMe`, `getWebhookInfo`), POST
-  for the rest (see "Call API conventions"); `Content-Type: application/json; charset=utf-8`.
+  for the rest (see "Call API conventions"); `Content-Type: application/json; charset=utf-8`, or
+  `multipart/form-data` for `InputFile` uploads on `sendPhoto`, `sendVoice`, and `sendFile`.
 - Serialization: `JsonBotAPI.Options` — `SnakeCaseLower` naming policy, `WhenWritingDefault`
   ignore condition (null/0/false fields are omitted), `AllowReadingFromString` for numbers.
 - `ChatId` always serializes as a **string** (`ChatIdConverter`) — required by the platform even
@@ -152,7 +204,8 @@ ignored, never throw.
 - Response wrapper: `{"ok":bool,"result":...,"error_code":int,"description":string}`.
   Parsing rules (`ZaloSdkHttpSender.ParseWrapper`):
   - `ok:true` → success. `result` may be absent → `bool` calls get `true`, `SetWebhookResult`
-    calls get an empty result, others get `null`/empty.
+    calls get an empty result, `WebhookVerification` (`testWebhook`) gets `{Ok = true}`, others get
+    `null`/empty. `DeleteWebhookAsync()` also treats `result: {"url":"", "updated_at":...}` as `true`.
   - `ok:false` (or `error_code`/`description` present) → failure → taxonomy below.
   - Non-object body or object with none of `ok`/`error_code`/`description` → `InvalidJsonException`
     with a **token-sanitized** body excerpt.
@@ -160,7 +213,7 @@ ignored, never throw.
   updates map to `ContentType.Unknown`, malformed results to empty models. `getUpdates` results
   and webhook bodies both parse via `ParseUpdate`.
 
-## Update payload (docs 22/10/2026)
+## Update payload (docs 7/12/2026)
 
 - **getUpdates**: `result` is **one event object** `{event_name, message}` (same shape as the webhook
   body). `GetUpdatesAsync` returns it as a 1-element `Update[]`; an array `result` (older/Telegram-style
@@ -168,12 +221,18 @@ ignored, never throw.
   the SDK also sends `offset`/`limit` for compatibility (the platform ignores unknown fields) and the
   docs define no `update_id`, so `UpdateId` is `0` unless the platform sends one.
 - **Webhook body**: `{event_name, message}` at the top level (no `{ok, result}` wrapper any more —
-  the wrapper is still unwrapped when present).
-- **Classification**: `message.message_type` wins (`CHAT_TEXT`/`CHAT_PHOTO`/`CHAT_STICKER`/`CHAT_VOICE`);
-  without it the type is inferred from the fields present. Photos read `photo_url` (falls back to the
-  legacy `photo`); a photo caption goes to `Text` while `ContentType` stays `Photo`; stickers prefer
-  `url` over the sticker code; voice reads `voice_url`.
-- **Extra fields on `Update`**: `MessageType`, `ChatType` (`PRIVATE`/`GROUP`), `FromIsBot`.
+  the wrapper is still unwrapped when present). Supported `event_name` values include
+  `message.text.received`, `message.image.received`, `message.sticker.received`, `message.voice.received`,
+  `message.file.received`, `message.link.received`, and `message.unsupported.received`.
+- **Classification**: `message.message_type` wins (`CHAT_TEXT`/`CHAT_PHOTO`/`CHAT_STICKER`/`CHAT_VOICE`/
+  `CHAT_FILE`/`CHAT_LINK` → `ContentType.Text`/`Photo`/`Sticker`/`Voice`/`File`/`Link`); without it
+  the type is inferred from fields/`event_name` before falling back to `Text`. Photos read `photo_url`
+  (falls back to legacy `photo`); stickers prefer `sticker_url` (with legacy `url` fallback) over the
+  sticker code; voice reads `voice_url`; files read `FileUrl`/`FileName`/`FileSize`; links read
+  `LinkUrl`/`Title`/`Description`/`ThumbnailUrl`. Captions on photo or link messages map to `Text`
+  while keeping `ContentType` as `Photo` or `Link`.
+- **Extra fields on `Update`**: `MessageType`, `ChatType` (`PRIVATE`/`GROUP`), `FromIsBot`,
+  `FileUrl`, `FileName`, `FileSize`, `LinkUrl`, `Title`, `Description`, `ThumbnailUrl`.
 
 ## sendMessage rich text
 
@@ -237,17 +296,28 @@ so there is no `OnMessage` event — dispatch on `Update.ContentType`/`Update.Te
 
 ## Errors, retry and token hygiene
 
-Taxonomy (`Errors/ZaloSdkErrorTaxonomy.cs`) maps the official codes:
+Taxonomy (`Errors/ZaloSdkErrorTaxonomy.cs`, `Errors/ZaloErrorCode.cs`) maps all 17 documented codes (`400..503`):
 
-| Code | Category        | Behavior                                        | Exception thrown           |
-| ---- | --------------- | ----------------------------------------------- | -------------------------- |
-| 400  | NonRetryable    | fail fast                                       | `ApiRequestException`      |
-| 401  | Token           | fail fast                                       | `ZaloBotTokenException`    |
-| 403  | ServerRetry     | retried **exactly once**                        | `ApiRequestException`      |
-| 404  | NonRetryable    | fail fast                                       | `ApiRequestException`      |
-| 408  | Retryable       | retried with backoff until `RetryMaxAttempts`   | `ZaloBotRetryableException`|
-| 429  | Retryable       | retried with backoff until `RetryMaxAttempts`   | `ZaloBotRetryableException`|
-| other| Unknown         | fail fast                                       | `ApiRequestException`      |
+| Code | Constant (`ZaloErrorCode`) | Category     | Behavior                                      | Exception thrown            | Notes                                       |
+| ---- | -------------------------- | ------------ | --------------------------------------------- | --------------------------- | ------------------------------------------- |
+| 400  | `BadRequest`               | NonRetryable | fail fast                                     | `ApiRequestException`       | Missing or invalid parameter                |
+| 401  | `Unauthorized`             | Token        | fail fast                                     | `ZaloBotTokenException`     | Expired or invalid token                    |
+| 403  | `InternalServerError`      | ServerRetry  | retried **exactly once**                      | `ApiRequestException`       | Internal server error                       |
+| 404  | `NotFound`                 | NonRetryable | fail fast                                     | `ApiRequestException`       | Invalid path or API name                    |
+| 408  | `RequestTimeout`           | Retryable    | retried with backoff until `RetryMaxAttempts` | `ZaloBotRetryableException` | `getUpdates` long-poll timeout              |
+| 410  | `InvalidChatId`            | NonRetryable | fail fast                                     | `ApiRequestException`       | Invalid `chat_id`                           |
+| 422  | `CannotMessageUser`        | NonRetryable | fail fast                                     | `ApiRequestException`       | Bot not allowed to message `chat_id`        |
+| 423  | `ProhibitedContent`        | NonRetryable | fail fast                                     | `ApiRequestException`       | Sensitive or prohibited content             |
+| 424  | `InvalidPhoto`             | NonRetryable | fail fast                                     | `ApiRequestException`       | Invalid image (`sendPhoto`)                 |
+| 425  | `InvalidSticker`           | NonRetryable | fail fast                                     | `ApiRequestException`       | Invalid sticker (`sendSticker`)             |
+| 426  | `TestWebhookLimitExceeded` | NonRetryable | fail fast                                     | `ApiRequestException`       | Daily `testWebhook` limit exceeded          |
+| 428  | `InvalidVoice`             | NonRetryable | fail fast                                     | `ApiRequestException`       | Invalid audio (`sendVoice`)                 |
+| 429  | `QuotaExceeded`            | Retryable    | retried with backoff until `RetryMaxAttempts` | `ZaloBotRetryableException` | Monthly bot message quota exceeded          |
+| 431  | `InvalidFileUrl`           | NonRetryable | fail fast                                     | `ApiRequestException`       | Invalid `file_url` (`sendFile`)             |
+| 432  | `UnsupportedFileFormat`    | NonRetryable | fail fast                                     | `ApiRequestException`       | Unsupported file format (`sendFile`)        |
+| 433  | `FileSizeExceeded`         | NonRetryable | fail fast                                     | `ApiRequestException`       | File exceeds size limit (`sendFile`)        |
+| 503  | `ServiceUnavailable`       | Retryable    | retried with backoff until `RetryMaxAttempts` | `ZaloBotRetryableException` | System maintenance, retry later             |
+| other| —                          | Unknown      | fail fast                                     | `ApiRequestException`       | Unmapped error code                         |
 
 - Retry config on `ZaloBotClientOptions`: `RetryMaxAttempts` (default 3, total attempts),
   `RetryBaseBackoffSeconds` (default 2), `RetryBackoffMultiplier` (default 2.0 — delay before

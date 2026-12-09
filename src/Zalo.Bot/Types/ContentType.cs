@@ -16,4 +16,8 @@ public enum ContentType
     Voice,
     /// <summary>Chat action notification (e.g. typing)</summary>
     ChatAction,
+    /// <summary>File attachment message</summary>
+    File,
+    /// <summary>Link preview message</summary>
+    Link,
 }

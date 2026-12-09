@@ -6,7 +6,7 @@ namespace Zalo.Bot.Errors;
 public class ApiRequestException : RequestException
 #pragma warning restore CA1032
 {
-    /// <summary>Gets the official error code (400/401/403/404/408/429), or 0 when the response carried no code.</summary>
+    /// <summary>Gets the official error code (400..503; see <see cref="ZaloErrorCode"/>), or 0 when the response carried no code.</summary>
     public int ErrorCode { get; }
 
     /// <summary>Gets the category derived from the official error code.</summary>

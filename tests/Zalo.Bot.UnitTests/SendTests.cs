@@ -125,7 +125,7 @@ public class SendTests : ZaloBotClientTestBase
     [Test]
     public async Task Should_SendVoiceUrl_When_SendVoiceCalled()
     {
-        // Docs apis/sendVoice: field là voice_url (không phải voice) — bắt buộc .aac, chỉ chat 1-1
+        // Docs apis/sendVoice: field là voice_url — bắt buộc .aac, tối đa 16MB, hỗ trợ chat 1-1 và nhóm
         var handler = new FakeHttpMessageHandler();
         handler.EnqueueJson(MessageResult);
         var client = CreateClient(handler);
@@ -134,6 +134,23 @@ public class SendTests : ZaloBotClientTestBase
 
         handler.RequestUrls[0].ShouldBe($"{BotUrl}/sendVoice");
         handler.RequestBodies[0].ShouldContain("\"voice_url\":\"https://example.com/voice.aac\"");
+    }
+
+    [Test]
+    public void Should_ThrowLocally_When_PhotoCaptionIsLongerThan2000Characters()
+    {
+        var handler = new FakeHttpMessageHandler();
+        var client = CreateClient(handler);
+        var tooLong = new string('c', 2001);
+
+        var urlEx = Should.Throw<ArgumentException>(() =>
+            client.SendPhotoAsync("123", "https://example.com/photo.jpg", caption: tooLong));
+        var fileEx = Should.Throw<ArgumentException>(() =>
+            client.SendPhotoAsync("123", InputFile.FromBytes([1, 2, 3], "photo.jpg"), caption: tooLong));
+
+        urlEx.ParamName.ShouldBe("caption");
+        fileEx.ParamName.ShouldBe("caption");
+        handler.RequestCount.ShouldBe(0);
     }
 
     [Test]

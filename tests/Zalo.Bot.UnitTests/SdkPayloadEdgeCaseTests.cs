@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 
 namespace Zalo.Bot.UnitTests;
 
@@ -70,12 +71,79 @@ public class SdkPayloadEdgeCaseTests : ZaloBotClientTestBase
             """{"ok":true,"result":{"a":1}}""",
             """{"ok":true}""");
 
-        (await client.TestWebhookAsync()).ShouldBeTrue();
-        (await client.TestWebhookAsync()).ShouldBeFalse();
-        (await client.TestWebhookAsync()).ShouldBeTrue();
-        (await client.TestWebhookAsync()).ShouldBeFalse();
-        (await client.TestWebhookAsync()).ShouldBeFalse();
-        (await client.TestWebhookAsync()).ShouldBeTrue("ok=true không có result nghĩa là thành công");
+        (await client.SendChatActionAsync("123", ChatAction.Typing)).ShouldBeTrue();
+        (await client.SendChatActionAsync("123", ChatAction.Typing)).ShouldBeFalse();
+        (await client.SendChatActionAsync("123", ChatAction.Typing)).ShouldBeTrue();
+        (await client.SendChatActionAsync("123", ChatAction.Typing)).ShouldBeFalse();
+        (await client.SendChatActionAsync("123", ChatAction.Typing)).ShouldBeFalse();
+        (await client.SendChatActionAsync("123", ChatAction.Typing)).ShouldBeTrue("ok=true không có result nghĩa là thành công");
+    }
+
+    [Test]
+    public async Task TestWebhook_ShouldHandleLenientAndMissingResultPayloads()
+    {
+        var (client, _) = ClientWith(
+            """{"ok":true}""",
+            """{"ok":true,"result":{"ok":"true","url":"https://app.example.com/hook","outcome":"webhook.ok","hint":"ok"}}""",
+            """{"ok":true,"result":{"ok":0,"url":"https://app.example.com/hook","outcome":"webhook.http.5xx"}}""",
+            """{"ok":true,"result":"true"}""",
+            """{"ok":true,"result":false}""");
+
+        var missingResult = await client.TestWebhookAsync();
+        missingResult.Ok.ShouldBe(true);
+        missingResult.Url.ShouldBeNull();
+        missingResult.Outcome.ShouldBeNull();
+
+        var stringOk = await client.TestWebhookAsync();
+        stringOk.Ok.ShouldBe(true);
+        stringOk.Url.ShouldBe("https://app.example.com/hook");
+        stringOk.Outcome.ShouldBe(WebhookOutcome.Ok);
+        stringOk.Hint.ShouldBe("ok");
+
+        var numericZeroOk = await client.TestWebhookAsync();
+        numericZeroOk.Ok.ShouldBe(false);
+        numericZeroOk.Outcome.ShouldBe(WebhookOutcome.Http5xx);
+
+        var bareStringResult = await client.TestWebhookAsync();
+        bareStringResult.Ok.ShouldBe(true);
+
+        var bareFalseResult = await client.TestWebhookAsync();
+        bareFalseResult.Ok.ShouldBe(false);
+    }
+
+    [TestCase(
+        """{"message":{"message_id":"f1","chat":{"id":"c"},"from":{"id":"u"},"file_url":"https://cdn/doc.pdf","caption":"Tài liệu"}}""",
+        ContentType.File,
+        "Tài liệu",
+        Description = "file_url with non-empty caption and omitted message_type")]
+    [TestCase(
+        """{"message":{"message_id":"f2","chat":{"id":"c"},"from":{"id":"u"},"file_name":"doc.pdf","caption":""}}""",
+        ContentType.File,
+        "",
+        Description = "file_name with empty caption and omitted message_type")]
+    [TestCase(
+        """{"event_name":"message.file.received","message":{"message_id":"f3","chat":{"id":"c"},"from":{"id":"u"},"caption":"Tệp đính kèm"}}""",
+        ContentType.File,
+        "Tệp đính kèm",
+        Description = "message.file.received event with caption and omitted message_type")]
+    [TestCase(
+        """{"message":{"message_id":"l1","chat":{"id":"c"},"from":{"id":"u"},"link_url":"https://zalo.me","caption":""}}""",
+        ContentType.Link,
+        "",
+        Description = "link_url with empty caption and omitted message_type")]
+    [TestCase(
+        """{"event_name":"message.link.received","message":{"message_id":"l2","chat":{"id":"c"},"from":{"id":"u"},"caption":"Xem thử"}}""",
+        ContentType.Link,
+        "Xem thử",
+        Description = "message.link.received event with caption and omitted message_type")]
+    public void ParseUpdate_ShouldNotMisclassifyFileOrLinkWithCaptionAsText_WhenMessageTypeOmitted(
+        string json, ContentType expectedType, string expectedText)
+    {
+        var update = ZaloBotClient.ParseWebhookUpdate(JsonDocument.Parse(json).RootElement);
+
+        update.ContentType.ShouldBe(expectedType);
+        update.ContentType.ShouldNotBe(ContentType.Text);
+        update.Text.ShouldBe(expectedText);
     }
 
     [Test]

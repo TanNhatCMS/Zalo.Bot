@@ -18,6 +18,7 @@ public class ApiConventionsTests
         new SendPhotoRequest { ChatId = "1", Photo = "u" }.MethodName.ShouldBe("sendPhoto");
         new SendStickerRequest { ChatId = "1", Sticker = "s" }.MethodName.ShouldBe("sendSticker");
         new SendVoiceRequest { ChatId = "1", VoiceUrl = "u" }.MethodName.ShouldBe("sendVoice");
+        new SendFileRequest { ChatId = "1", FileUrl = "u" }.MethodName.ShouldBe("sendFile");
         new SendChatActionRequest { ChatId = "1", Action = ChatAction.Typing }.MethodName.ShouldBe("sendChatAction");
         new SetWebhookRequest { Url = "https://app.example.com/hook" }.MethodName.ShouldBe("setWebhook");
         new TestWebhookRequest().MethodName.ShouldBe("testWebhook");
@@ -40,9 +41,32 @@ public class ApiConventionsTests
         new SendPhotoRequest { ChatId = "1", Photo = "u" }.HttpMethod.ShouldBe(HttpMethod.Post);
         new SendStickerRequest { ChatId = "1", Sticker = "s" }.HttpMethod.ShouldBe(HttpMethod.Post);
         new SendVoiceRequest { ChatId = "1", VoiceUrl = "u" }.HttpMethod.ShouldBe(HttpMethod.Post);
+        new SendFileRequest { ChatId = "1", FileUrl = "u" }.HttpMethod.ShouldBe(HttpMethod.Post);
         new SendChatActionRequest { ChatId = "1", Action = ChatAction.Typing }.HttpMethod.ShouldBe(HttpMethod.Post);
         new SetWebhookRequest { Url = "https://app.example.com/hook" }.HttpMethod.ShouldBe(HttpMethod.Post);
         new TestWebhookRequest().HttpMethod.ShouldBe(HttpMethod.Post);
         new DeleteWebhookRequest().HttpMethod.ShouldBe(HttpMethod.Post);
+    }
+
+    [Test]
+    public void Should_BuildMultipartContentForInputFile_AndJsonForUrl_OnMediaRequests()
+    {
+        var file = InputFile.FromBytes([1, 2, 3], "sample.bin");
+
+        using var photoMultipart = new SendPhotoRequest { ChatId = "1", PhotoFile = file }.ToHttpContent();
+        using var voiceMultipart = new SendVoiceRequest { ChatId = "1", Voice = file }.ToHttpContent();
+        using var fileMultipart = new SendFileRequest { ChatId = "1", File = file }.ToHttpContent();
+
+        photoMultipart.ShouldBeOfType<MultipartFormDataContent>();
+        voiceMultipart.ShouldBeOfType<MultipartFormDataContent>();
+        fileMultipart.ShouldBeOfType<MultipartFormDataContent>();
+
+        using var photoJson = new SendPhotoRequest { ChatId = "1", Photo = "https://example.com/p.jpg" }.ToHttpContent();
+        using var voiceJson = new SendVoiceRequest { ChatId = "1", VoiceUrl = "https://example.com/v.aac" }.ToHttpContent();
+        using var fileJson = new SendFileRequest { ChatId = "1", FileUrl = "https://example.com/doc.pdf" }.ToHttpContent();
+
+        photoJson!.Headers.ContentType!.MediaType.ShouldBe("application/json");
+        voiceJson!.Headers.ContentType!.MediaType.ShouldBe("application/json");
+        fileJson!.Headers.ContentType!.MediaType.ShouldBe("application/json");
     }
 }
