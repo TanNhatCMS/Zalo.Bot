@@ -83,7 +83,8 @@ public class InputFileSerializationTests
         InputFileStream fromStream = InputFile.FromStream(ms, "stream.bin", "application/octet-stream");
         InputFileStream fromBytes = InputFile.FromBytes([4, 5, 6], "bytes.bin", "application/pdf");
         InputFileStream fromMemory = InputFile.FromBytes((ReadOnlyMemory<byte>)new byte[] { 7, 8 }, "mem.bin");
-        InputFileStream fromFile = InputFile.FromFile(@"C:\temp\local.txt", "text/plain");
+        string localPath = Path.Combine(Path.GetTempPath(), "local.txt");
+        InputFileStream fromFile = InputFile.FromFile(localPath, "text/plain");
 
         Assert.Equal("stream://stream.bin", fromStream.ToString());
         Assert.Equal("stream://bytes.bin", fromBytes.ToString());

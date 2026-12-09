@@ -23,8 +23,9 @@ Mọi thay đổi đáng chú ý của **Zalo.Bot** được ghi lại tại đ�
   - Thống nhất `SendPhoto`, `SendVoice`, `SendFile` (và `SendPhotoRequest.Photo`, `SendVoiceRequest.Voice`, `SendFileRequest.File`) nhận `InputFile`; `SendChatAction` / `SendChatActionRequest.Action` dùng enum `ChatAction` (`ChatAction.Typing`, `ChatAction.UploadPhoto`).
   - `ZaloBotClientOptions` và `ZaloBotLoginClient` dùng `ArgumentException.ThrowIfNullOrWhiteSpace` khi kiểm tra token/zbsk rỗng.
 - **Kiểm thử & Analyzer**:
-  - Chuyển `tests/Zalo.Bot.UnitTests` từ NUnit + Shouldly sang **xUnit** (`xunit` `2.9.3`, `xunit.runner.visualstudio` `3.1.5`) và cấu trúc thư mục theo `Telegram.Bot.Tests.Unit` (`BaseUrlTests`, `BotIdTests`, `ChatIdTests`, `HttpContentTests`, `Polling/MockZaloBotClient`, `Serialization/*`, `EnumConverter/*`, `Requests/*`, `Exceptions/*`).
-  - Bật `AnalysisMode=AllEnabledByDefault`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild=true` trong [`Directory.Build.props`](Directory.Build.props) và `GenerateDocumentationFile=true` trong [`src/Zalo.Bot/Zalo.Bot.csproj`](src/Zalo.Bot/Zalo.Bot.csproj) (với `TreatWarningsAsErrors=true`, không phụ thuộc NuGet runtime).
+  - Chuyển `tests/Zalo.Bot.UnitTests` từ NUnit + Shouldly sang **xUnit** (`xunit` `2.9.3`, `xunit.runner.visualstudio` `4.0.2`) và cấu trúc thư mục theo `Telegram.Bot.Tests.Unit` (`BaseUrlTests`, `BotIdTests`, `ChatIdTests`, `HttpContentTests`, `Polling/MockZaloBotClient`, `Serialization/*`, `EnumConverter/*`, `Requests/*`, `Exceptions/*`).
+  - Bổ sung project [`tests/Zalo.Bot.Tests.Integ/`](tests/Zalo.Bot.Tests.Integ/README.md) (Systems Integration Tests theo mô hình `Telegram.Bot.Tests.Integ`, dùng `xunit.runner.utility` `2.9.3`, 27 test cases bao phủ 12 API method và tự động skip sạch khi chưa cấu hình `ApiToken`).
+  - Bật `AnalysisMode=AllEnabledByDefault`, `AnalysisLevel=latest-recommended`, `EnforceCodeStyleInBuild=true`, `PreferredUILang=vi` trong [`Directory.Build.props`](Directory.Build.props) và `GenerateDocumentationFile=true` trong [`src/Zalo.Bot/Zalo.Bot.csproj`](src/Zalo.Bot/Zalo.Bot.csproj) (với `TreatWarningsAsErrors=true`, không phụ thuộc NuGet runtime).
   - Cập nhật `VersionPrefix` lên `2.0.0` trong [`Directory.Build.props`](Directory.Build.props).
 
 ## [1.1.0] - 2026-12-09

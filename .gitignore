@@ -623,3 +623,6 @@ database/test/backup/*.sql
 /.kiro/specs
 /.omc
 /.mimosa
+
+# Integration test local secrets
+appsettings.Development.json

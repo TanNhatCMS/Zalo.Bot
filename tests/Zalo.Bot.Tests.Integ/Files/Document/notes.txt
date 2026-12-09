@@ -1,0 +1,2 @@
+Zalo.Bot Systems Integration Test Sample File
+Generated for testing sendFile multipart/form-data uploads.
