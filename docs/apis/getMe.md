@@ -1,17 +1,14 @@
-<!-- Source: https://bot.zapps.me/docs/apis/getMe/ (scraped 2026-09-14; upstream "Cập nhật lần cuối" ở đầu trang) -->
+<!-- Source: https://bot.zapps.me/docs/apis/getMe/ (scraped 2026-12-09; upstream "Cập nhật lần cuối" ở đầu trang) -->
 
-Cập nhật lần cuối: 16/12/2025
+Cập nhật lần cuối: 17/12/2025
 
-Sử dụng phương thức này để kiểm tra Bot Token, nếu token hợp lệ sẽ trả về các thông tin cơ bản về Bot của bạn.
+Sử dụng phương thức này để kiểm tra `Bot Token`, nếu token hợp lệ sẽ trả về các thông tin cơ bản về Bot của bạn.
 
 - URL: https://bot-api.zaloplatforms.com/bot${BOT_TOKEN}/getMe
-- 
 
 - Method: POST
-- 
 
 - Response Type: application/json
-- 
 
 #### Sample code
 
@@ -33,3 +30,7 @@ Không yêu cầu tham số đi kèm.
 }
 
 ```
+
+---
+
+[Trước](/docs/call-api.md) | [Kế tiếp](/docs/apis/getUpdates.md)

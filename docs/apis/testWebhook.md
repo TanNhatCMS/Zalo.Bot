@@ -1,21 +1,18 @@
-<!-- Source: https://bot.zapps.me/docs/apis/testWebhook/ (scraped 2026-09-14; upstream "Cập nhật lần cuối" ở đầu trang) -->
+<!-- Source: https://bot.zapps.me/docs/apis/testWebhook/ (scraped 2026-12-09; upstream "Cập nhật lần cuối" ở đầu trang) -->
 
-Cập nhật lần cuối: 7/9/2026
+Cập nhật lần cuối: 14/10/2026
 
 API cho phép kiểm tra ngay lập tức Webhook URL hiện tại của Bot có nhận được request từ Zalo hay không, giúp bạn tự chẩn đoán lỗi mà không cần liên hệ hỗ trợ.
 
 - URL: https://bot-api.zaloplatforms.com/bot${BOT_TOKEN}/testWebhook
-- 
 
 - Method: POST
-- 
 
 - Response Type: application/json
-- 
 
 mẹo
 
-Nên gọi API này sau khi [setWebhook](/docs/apis/setWebhook/) hoặc bất cứ khi nào nghi ngờ Bot không nhận được sự kiện, trước khi liên hệ hỗ trợ.
+Nên gọi API này sau khi [setWebhook](/docs/apis/setWebhook.md) hoặc bất cứ khi nào nghi ngờ Bot không nhận được sự kiện, trước khi liên hệ hỗ trợ.
 
 #### Sample code
 
@@ -57,7 +54,7 @@ Khi Webhook URL của bạn từ chối request (ví dụ WAF/CDN chặn với m
 
 ghi chú
 
-Trường ok ở ngoài cùng cho biết yêu cầu gọi API có thành công hay không. Trường result.ok mới cho biết Webhook URL của bạn có phản hồi hợp lệ (2xx) hay không — đây là trường bạn cần kiểm tra để biết Webhook đã hoạt động đúng chưa.
+Trường `ok` ở ngoài cùng cho biết yêu cầu gọi API có thành công hay không. Trường `result.ok` mới cho biết Webhook URL của bạn có phản hồi hợp lệ (2xx) hay không — đây là trường bạn cần kiểm tra để biết Webhook đã hoạt động đúng chưa.
 
 #### Result
 
@@ -78,12 +75,12 @@ Trường ok ở ngoài cùng cho biết yêu cầu gọi API có thành công h
 | `webhook.http.5xx` | Server của bạn gặp lỗi khi xử lý request. |
 | `webhook.http.other` | Server trả về mã khác không phải 2xx (ví dụ redirect 3xx — Zalo Bot Platform không tự động theo redirect, vui lòng đăng ký URL cuối cùng). |
 | `webhook.err.tls` | Lỗi bắt tay TLS. Chuỗi chứng chỉ (certificate chain) không đầy đủ, hết hạn, hoặc do CA nội bộ cấp. |
-| `webhook.err.dns` | Không thể phân giải được hostname từ Internet công khai. |
-| `webhook.err.timeout` | Webhook URL không phản hồi trong thời gian cho phép. Hãy trả về 2xx ngay và xử lý logic bất đồng bộ. |
-| `webhook.err.conn` / `webhook.err.proxy` | Không thể kết nối tới Webhook URL từ hệ thống Zalo Bot Platform. |
-| `webhook.err.blocked` | Webhook URL không trỏ tới một địa chỉ được phép: địa chỉ không truy cập được từ Internet công khai (ví dụ `localhost`, IP nội bộ), hoặc tên miền nội bộ của Zalo. Xem chi tiết tại [setWebhook](/docs/apis/setWebhook/). |
-| `webhook.err.other` | Lỗi không xác định. |
+| `webhook.err.unreachable` | Không nhận được phản hồi nào từ Webhook URL. Nguyên nhân có thể là hostname không phân giải được, không kết nối được từ hệ thống Zalo Bot Platform, endpoint phản hồi quá chậm, hoặc URL không trỏ tới một địa chỉ được phép (xem [setWebhook](/docs/apis/setWebhook.md)). Hãy kiểm tra hostname và firewall, trả về 2xx ngay rồi xử lý logic bất đồng bộ; nếu đang phát triển ở local thì dùng tunnel (ví dụ ngrok) và đăng ký URL công khai. |
 
 cảnh báo
 
-Để tránh làm quá tải Webhook URL của bạn, API này bị giới hạn số lần gọi mỗi ngày cho mỗi Bot. Khi vượt quá giới hạn, response sẽ trả về "ok": false kèm "errorCode": 426.
+Để tránh làm quá tải Webhook URL của bạn, API này bị giới hạn số lần gọi mỗi ngày cho mỗi Bot. Khi vượt quá giới hạn, response sẽ trả về `"ok": false` kèm `"error_code": 426`.
+
+---
+
+[Trước](/docs/apis/setWebhook.md) | [Kế tiếp](/docs/apis/deleteWebhook.md)

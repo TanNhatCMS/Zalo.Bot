@@ -1,16 +1,16 @@
-<!-- Source: https://bot.zapps.me/docs/apis/getUpdates/ (scraped 2026-11-09; upstream "Cập nhật lần cuối" ở đầu trang) -->
+<!-- Source: https://bot.zapps.me/docs/apis/getUpdates/ (scraped 2026-12-09; upstream "Cập nhật lần cuối" ở đầu trang) -->
 
 Cập nhật lần cuối: 22/10/2026
 
 Hệ thống Zalo hỗ trợ 2 cách **độc lập và loại trừ lẫn nhau** để bot của bạn nhận được các tin nhắn mới:
 
-- Sử dụng phương thức getUpdates, dựa trên cơ chế long polling.
+1. Sử dụng phương thức `getUpdates`, dựa trên cơ chế long polling.
 
-- Sử dụng [Webhook](/docs/webhook/).
+2. Sử dụng [Webhook](/docs/webhook.md).
 
 Lưu ý
 
-Phương thức getUpdates sẽ không hoạt động nếu bạn đã thiết lập Webhook trước đó (khi đó, vui lòng sử dụng phương thức [deleteWebhook](/docs/apis/deleteWebhook/) để xóa cấu hình Webhook trước khi sử dụng API này).
+Phương thức `getUpdates` sẽ không hoạt động nếu bạn đã thiết lập Webhook trước đó (khi đó, vui lòng sử dụng phương thức [deleteWebhook](/docs/apis/deleteWebhook.md) để xóa cấu hình Webhook trước khi sử dụng API này).
 Chỉ nên sử dụng API này để chạy local, trong môi trường development, thử nghiệm, với môi trường production, bạn nên thiết lập Webhook để tránh bỏ lỡ event.
 
 - URL: https://bot-api.zaloplatforms.com/bot${BOT_TOKEN}/getUpdates
@@ -45,7 +45,7 @@ curl -X POST "https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/getUpdates" \
 
 ### Sample response
 
-Trường `result` có cấu trúc giống body sự kiện [Webhook](../webhook.md).
+Trường `result` có cấu trúc giống body sự kiện [Webhook](/docs/webhook.md).
 ```
 {
   "ok": true,
@@ -71,4 +71,8 @@ Trường `result` có cấu trúc giống body sự kiện [Webhook](../webhook
 ```
 mẹo
 
-Xem hướng dẫn xây dựng Chatbot cơ bản với cơ chế getUpdates [tại đây](/docs/build-your-bot/).
+Xem hướng dẫn xây dựng Chatbot cơ bản với cơ chế getUpdates [tại đây](/docs/build-your-bot.md).
+
+---
+
+[Trước](/docs/apis/getMe.md) | [Kế tiếp](/docs/apis/setWebhook.md)

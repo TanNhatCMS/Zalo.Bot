@@ -1,19 +1,34 @@
-<!-- Source: https://bot.zapps.me/docs/apis/sendMessage/ (scraped 2026-09-14; upstream "Cập nhật lần cuối" ở đầu trang) -->
+<!-- Source: https://bot.zapps.me/docs/apis/sendMessage/ (scraped 2026-12-09; upstream "Cập nhật lần cuối" ở đầu trang) -->
 
-Cập nhật lần cuối: 10/6/2026
+Cập nhật lần cuối: 12/10/2026
 
 API cho phép Bot của bạn gửi tin nhắn văn bản đến người dùng hoặc các cuộc trò chuyện.
 
-- URL: https://bot-api.zaloplatforms.com/bot${BOT_TOKEN}/sendMessage
-- 
-
-- Method: POST
-- 
-
-- Response Type: application/json
-- 
+- **URL**: `https://bot-api.zaloplatforms.com/bot${BOT_TOKEN}/sendMessage`
+- **Method**: POST
+- **Response Type**: application/json
 
 #### Sample code
+
+##### Nodejs
+
+```js
+const axios = require('axios'); 
+
+const entrypoint = `https://bot-api.zaloplatforms.com/bot${BOT_TOKEN}/sendMessage`;
+const response = await axios.post(entrypoint, { chat_id: 'abc.xyz', text: 'Hello'});
+```
+
+##### cURL
+
+```bash
+curl -X POST "https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendMessage" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "chat_id": "abc.xyz",
+    "text": "Hello"
+  }'
+```
 
 ### Parameters
 
@@ -24,19 +39,43 @@ API cho phép Bot của bạn gửi tin nhắn văn bản đến người dùng 
 | `parse_mode` | String | false | Cho phép server tự suy ra định dạng từ `text`. Nhận một trong hai giá trị: `markdown` hoặc `html`. Khi dùng `parse_mode`, các ký tự đánh dấu (markup) sẽ được loại bỏ khỏi nội dung hiển thị |
 | `text_styles` | Array | false | Danh sách các đoạn định dạng (style run) áp dụng trực tiếp lên `text` ở dạng thô. Xem chi tiết bên dưới |
 
+Lưu ý
+
+Mỗi lần gọi `sendMessage` được tính vào hạn mức tin nhắn hàng tháng của Bot.
+
 ### Định dạng văn bản (Rich Text)
 
-Bot có thể gửi tin nhắn có định dạng (in đậm, in nghiêng, màu sắc, danh sách...) bằng một trong hai cách: dùng parse_mode để server tự phân tích, hoặc dùng text_styles để chỉ định trực tiếp các đoạn định dạng.
+Bot có thể gửi tin nhắn có định dạng (in đậm, in nghiêng, màu sắc, danh sách...) bằng một trong hai cách: dùng `parse_mode` để server tự phân tích, hoặc dùng `text_styles` để chỉ định trực tiếp các đoạn định dạng.
 
 Thứ tự ưu tiên
 
-Nếu cả parse_mode và text_styles cùng được gửi, parse_mode sẽ được ưu tiên và text_styles sẽ bị bỏ qua. Hai trường này dùng hệ tọa độ offset khác nhau (parse_mode tính trên văn bản đã loại bỏ markup, còn text_styles tính trên văn bản thô) nên không thể kết hợp đồng thời. Cả hai trường đều tùy chọn và tương thích ngược — nếu không gửi, tin nhắn sẽ được gửi dưới dạng văn bản thuần.
+Nếu cả `parse_mode` và `text_styles` cùng được gửi, **`parse_mode` sẽ được ưu tiên** và `text_styles` sẽ bị bỏ qua. Hai trường này dùng hệ tọa độ offset khác nhau (`parse_mode` tính trên văn bản đã loại bỏ markup, còn `text_styles` tính trên văn bản thô) nên không thể kết hợp đồng thời. Cả hai trường đều tùy chọn và tương thích ngược — nếu không gửi, tin nhắn sẽ được gửi dưới dạng văn bản thuần.
 
-#### Cách 1: dùng parse_mode
+#### Cách 1: dùng `parse_mode`
 
-Đặt parse_mode là markdown hoặc html và viết nội dung định dạng trực tiếp trong trường text. Server sẽ phân tích, loại bỏ phần markup và tự sinh định dạng tương ứng.
+Đặt `parse_mode` là `markdown` hoặc `html` và viết nội dung định dạng trực tiếp trong trường `text`. Server sẽ phân tích, loại bỏ phần markup và tự sinh định dạng tương ứng.
 
-Cú pháp Markdown được hỗ trợ:
+##### Markdown
+
+```js
+await axios.post(entrypoint, {
+  chat_id: 'abc.xyz',
+  parse_mode: 'markdown',
+  text: '**Xin chào** _bạn_, đây là ~~tin nhắn~~ tin nhắn có định dạng'
+});
+```
+
+##### HTML
+
+```js
+await axios.post(entrypoint, {
+  chat_id: 'abc.xyz',
+  parse_mode: 'html',
+  text: '<b>Xin chào</b> <i>bạn</i>, đây là <s>tin nhắn</s> tin nhắn có định dạng'
+});
+```
+
+**Cú pháp Markdown được hỗ trợ:**
 
 | Cú pháp | Kết quả |
 |---|---|
@@ -44,7 +83,7 @@ Cú pháp Markdown được hỗ trợ:
 | `*nghiêng*`, `_nghiêng_` | In nghiêng |
 | `***đậm nghiêng***` | In đậm + in nghiêng |
 | `~~gạch ngang~~` | Gạch ngang |
-| ``code`` | Giữ nguyên nội dung (không áp định dạng) |
+| `` `code` `` | Giữ nguyên nội dung (không áp định dạng) |
 | `# Tiêu đề` … `#### Tiêu đề` | In đậm (riêng `#` còn tăng cỡ chữ) |
 | `- mục`, `* mục`, `+ mục` | Danh sách không thứ tự |
 | `1. mục` | Danh sách có thứ tự |
@@ -55,7 +94,7 @@ Cú pháp Markdown được hỗ trợ:
 | `{underline}…{/underline}` | Gạch chân |
 | `\*`, `\_`, … | Ký tự thoát (escape) để hiển thị nguyên ký tự đánh dấu |
 
-Thẻ HTML được hỗ trợ:
+**Thẻ HTML được hỗ trợ:**
 
 | Thẻ | Kết quả |
 |---|---|
@@ -68,11 +107,11 @@ Thẻ HTML được hỗ trợ:
 | `<p>`, `<div>` | Khối văn bản (xuống dòng) |
 | `style="..."` | `font-size`, `font-weight`, `font-style`, `text-decoration`, `color` (chỉ nhận các màu trong bảng màu được hỗ trợ) |
 
-Các thẻ HTML không nằm trong danh sách trên sẽ bị loại bỏ nhưng phần nội dung văn bản bên trong vẫn được giữ lại.
+> Các thẻ HTML không nằm trong danh sách trên sẽ bị loại bỏ nhưng phần nội dung văn bản bên trong vẫn được giữ lại.
 
-#### Cách 2: dùng text_styles
+#### Cách 2: dùng `text_styles`
 
-Gửi danh sách các đoạn định dạng áp trực tiếp lên text. Mỗi phần tử gồm:
+Gửi danh sách các đoạn định dạng áp trực tiếp lên `text`. Mỗi phần tử gồm:
 
 | Trường | Kiểu dữ liệu | Mô tả |
 |---|---|---|
@@ -80,7 +119,7 @@ Gửi danh sách các đoạn định dạng áp trực tiếp lên text. Mỗi 
 | `len` | Integer | Độ dài của đoạn (số UTF-16 code unit) |
 | `st` | Array<String> | Danh sách các mã định dạng áp cho đoạn, ví dụ `["b", "c_db342e"]` |
 
-```
+```bash
 curl -X POST "https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendMessage" \
   -H "Content-Type: application/json" \
   -d '{
@@ -90,10 +129,9 @@ curl -X POST "https://bot-api.zaloplatforms.com/bot<BOT_TOKEN>/sendMessage" \
       { "start": 0, "len": 7, "st": ["b", "c_db342e"] }
     ]
   }'
-
 ```
 
-Bảng mã định dạng (st) được hỗ trợ:
+**Bảng mã định dạng (`st`) được hỗ trợ:**
 
 | Mã | Ý nghĩa |
 |---|---|
@@ -111,11 +149,11 @@ Bảng mã định dạng (st) được hỗ trợ:
 | `lst_2` | Danh sách có thứ tự |
 | `ind_1` … `ind_5` | Mức thụt lề (1 đến 5) |
 
-Các mã không nằm trong danh sách trên sẽ bị bỏ qua, vì client chỉ hiển thị được tập mã đóng này. Các offset vượt ngoài phạm vi của text sẽ được tự điều chỉnh hoặc loại bỏ.
+> Các mã không nằm trong danh sách trên sẽ bị bỏ qua, vì client chỉ hiển thị được tập mã đóng này. Các offset vượt ngoài phạm vi của `text` sẽ được tự điều chỉnh hoặc loại bỏ.
 
 ### Sample response
 
-```
+```json
 {
   "ok": true,
   "result": {
@@ -123,5 +161,8 @@ Các mã không nằm trong danh sách trên sẽ bị bỏ qua, vì client ch�
     "date": 1749632637199
   }
 }
-
 ```
+
+---
+
+[Trước](/docs/apis/getWebhookInfo.md) | [Kế tiếp](/docs/apis/sendPhoto.md)
