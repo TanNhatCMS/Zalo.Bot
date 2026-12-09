@@ -79,10 +79,17 @@ jobs:
           name: nuget
           path: out
 
-      - name: Create GitHub Release
+      # Nếu release đã tồn tại (tạo tay trên GitHub UI rồi push tag, hoặc chạy lại job) thì chỉ upload đè asset để giữ nguyên release notes.
+      - name: Create or update GitHub Release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          fi
 
   # Trusted Publishing (https://learn.microsoft.com/nuget/nuget-org/trusted-publishing):
   # OIDC token của GitHub → nuget.org đổi lấy API key tạm (sống 1 giờ) — không lưu API key dài hạn.
