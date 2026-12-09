@@ -4,26 +4,26 @@ using Zalo.Bot.Requests;
 namespace Zalo.Bot;
 
 /// <summary>Provides extension methods for <see cref="IZaloBotClient"/> that allow for
-/// <see cref="Types.Update"/> polling — adapted from Telegram.Bot's polling (reference
-/// tmp/design/TelegramBots/TelegramBotClientExtensions.Polling.cs), pruned to Zalo's getUpdates
-/// (no AllowedUpdates; UpdateId is long; long-poll timeout do người gọi chỉ định thay vì lấy từ
-/// client.Timeout để tránh hai đồng hồ đua).</summary>
+/// <see cref="Types.Update"/> polling — adapted to Zalo's <c>getUpdates</c>
+/// (no AllowedUpdates; <see cref="Update.Id"/> is <see langword="long"/>; long-poll timeout is caller-configured separately from client Timeout).</summary>
 public static partial class ZaloBotClientExtensions
 {
-    /// <summary>Bỏ qua toàn bộ update đang chờ: short-poll lấy danh sách rồi advance offset mà
-    /// không dispatch. Trả về offset kế tiếp (lastUpdateId + 1), null nếu không có update chờ.</summary>
+    /// <summary>Drop all pending updates: short-poll once and advance the offset without dispatching them.
+    /// Returns the next offset (<see cref="Update.Id"/> + 1), or <see langword="null"/> if there are no pending updates.</summary>
     /// <param name="botClient">An instance of <see cref="IZaloBotClient"/></param>
     /// <param name="cancellationToken">The cancellation token to cancel operation.</param>
-    public static async Task<long?> DropPendingUpdatesAsync(this IZaloBotClient botClient, CancellationToken cancellationToken = default)
+    public static async Task<long?> DropPendingUpdates(this IZaloBotClient botClient, CancellationToken cancellationToken = default)
     {
-        var pending = await botClient.GetUpdatesAsync(offset: null, timeoutSeconds: 0, limit: 100, cancellationToken).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(botClient);
+
+        var pending = await botClient.GetUpdates(offset: null, timeoutSeconds: 0, limit: 100, cancellationToken).ConfigureAwait(false);
         if (pending.Length == 0)
         {
             return null;
         }
 
-        await botClient.GetUpdatesAsync(offset: pending[^1].UpdateId + 1, timeoutSeconds: 0, limit: 1, cancellationToken).ConfigureAwait(false);
-        return pending[^1].UpdateId + 1;
+        await botClient.GetUpdates(offset: pending[^1].Id + 1, timeoutSeconds: 0, limit: 1, cancellationToken).ConfigureAwait(false);
+        return pending[^1].Id + 1;
     }
 
     /// <summary>Starts receiving updates on the ThreadPool, invoking the handler for each.
@@ -115,6 +115,17 @@ public static partial class ZaloBotClientExtensions
                 (bot, exception, _, token) => { errorHandler(bot, exception, token); return Task.CompletedTask; }),
             receiverOptions, cancellationToken);
 
+    /// <summary>Wait for incoming updates, invoking <see cref="IUpdateHandler.HandleUpdateAsync"/> for each.
+    /// <para>This method will block if awaited. It runs a polling loop, calling <c>getUpdates</c> then your handler for each update.</para></summary>
+    /// <typeparam name="TUpdateHandler">The <see cref="IUpdateHandler"/> used for processing updates</typeparam>
+    /// <param name="botClient">The <see cref="IZaloBotClient"/> used for making getUpdates calls</param>
+    /// <param name="receiverOptions">Options used to configure getUpdates requests</param>
+    /// <param name="cancellationToken">The cancellation token with which you can stop receiving</param>
+    /// <returns>A <see cref="Task"/> that will be completed when cancellation is requested through <paramref name="cancellationToken"/></returns>
+    public static async Task ReceiveAsync<TUpdateHandler>(this IZaloBotClient botClient, ReceiverOptions? receiverOptions = default,
+        CancellationToken cancellationToken = default) where TUpdateHandler : IUpdateHandler, new()
+        => await ReceiveAsync(botClient, new TUpdateHandler(), receiverOptions, cancellationToken).ConfigureAwait(false);
+
     /// <summary>Wait for incoming updates, invoking the handler for each.
     /// <para>This method will block if awaited — vòng lặp getUpdates + handler chạy tới khi cancel.</para></summary>
     /// <param name="botClient">The <see cref="IZaloBotClient"/> used for making getUpdates calls</param>
@@ -156,10 +167,10 @@ public static partial class ZaloBotClientExtensions
             receiverOptions, cancellationToken).ConfigureAwait(false);
 
     /// <summary>Wait for incoming updates, invoking <see cref="IUpdateHandler.HandleUpdateAsync"/> for each.
-    /// <para>This method will block if awaited. Vòng lặp: getUpdates (long-poll theo
-    /// <see cref="ReceiverOptions.TimeoutSeconds"/>) → dispatch từng update → advance offset =
-    /// lastUpdateId + 1. Lỗi getUpdates/handler được đưa vào error handler, vòng lặp tiếp tục;
-    /// <see cref="OperationCanceledException"/> kết thúc vòng lặp.</para></summary>
+    /// <para>This method will block if awaited. Polling loop: <c>getUpdates</c> (long-poll per
+    /// <see cref="ReceiverOptions.TimeoutSeconds"/>) → dispatch each update → advance offset =
+    /// <see cref="Update.Id"/> + 1. Errors from <c>getUpdates</c> or the handler are routed to the error handler
+    /// and the loop continues; <see cref="OperationCanceledException"/> stops the loop.</para></summary>
     /// <param name="botClient">The <see cref="IZaloBotClient"/> used for making getUpdates calls</param>
     /// <param name="updateHandler">The <see cref="IUpdateHandler"/> used for processing updates</param>
     /// <param name="receiverOptions">Options used to configure getUpdates requests</param>
@@ -167,6 +178,7 @@ public static partial class ZaloBotClientExtensions
     public static async Task ReceiveAsync(this IZaloBotClient botClient, IUpdateHandler updateHandler, ReceiverOptions? receiverOptions = default,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(botClient);
         ArgumentNullException.ThrowIfNull(updateHandler);
 
         var limit = receiverOptions?.Limit ?? 100;
@@ -178,8 +190,8 @@ public static partial class ZaloBotClientExtensions
         {
             try
             {
-                var pending = await botClient.GetUpdatesAsync(messageOffset, timeoutSeconds: 0, limit: 100, cancellationToken).ConfigureAwait(false);
-                messageOffset = pending.Length == 0 ? messageOffset : pending[^1].UpdateId + 1;
+                var pending = await botClient.GetUpdates(messageOffset, timeoutSeconds: 0, limit: 100, cancellationToken).ConfigureAwait(false);
+                messageOffset = pending.Length == 0 ? messageOffset : pending[^1].Id + 1;
             }
             catch (OperationCanceledException)
             {
@@ -221,7 +233,7 @@ public static partial class ZaloBotClientExtensions
             {
                 try
                 {
-                    request.Offset = update.UpdateId + 1;
+                    request.Offset = update.Id + 1;
                     await updateHandler.HandleUpdateAsync(botClient, update, cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)

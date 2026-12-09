@@ -12,8 +12,13 @@ public static class JsonBotAPI
     /// <param name="options">JsonSerializerOptions to configure</param>
     public static void Configure(JsonSerializerOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         options.PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower;
         options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault;
         options.NumberHandling = JsonNumberHandling.AllowReadingFromString;
+        if (!JsonSerializer.IsReflectionEnabledByDefault)
+        {
+            options.TypeInfoResolverChain.Add(JsonBotSerializerContext.Default);
+        }
     }
 }

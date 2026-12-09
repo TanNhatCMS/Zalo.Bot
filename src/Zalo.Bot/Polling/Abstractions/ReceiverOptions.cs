@@ -1,13 +1,12 @@
 namespace Zalo.Bot.Polling;
 
-/// <summary>Options to configure getUpdates requests of the polling loop.
-/// (Adapted from Telegram.Bot.ReceiverOptions — Zalo không có AllowedUpdates, UpdateId là long,
-/// và long-poll timeout phải nhỏ hơn client TimeoutSeconds để tránh hai đồng hồ đua — xem README.)</summary>
+/// <summary>Options to configure <c>getUpdates</c> requests of the polling loop.
+/// (<see cref="Update.Id"/> is <see langword="long"/>, and long-poll timeout must stay below client <c>TimeoutSeconds</c> to avoid racing timers.)</summary>
 public sealed class ReceiverOptions
 {
     private int? _limit = 100;
 
-    /// <summary>Identifier of the first update to be returned (thường là lastUpdateId + 1)</summary>
+    /// <summary>Identifier of the first update to be returned (usually last <see cref="Update.Id"/> + 1)</summary>
     public long? Offset { get; set; }
 
     /// <summary>Limits the number of updates to be retrieved. Values between 1-100 are accepted.

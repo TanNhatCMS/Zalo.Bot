@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Represents a network/transport failure (connection error, DNS, TLS, timeout).
 /// The SDK does not auto-retry network errors; callers decide.</summary>

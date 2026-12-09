@@ -12,6 +12,8 @@
   <PropertyGroup>
     <RootNamespace>Zalo.Bot</RootNamespace>
     <AssemblyName>Zalo.Bot</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Deterministic Condition="'$(GITHUB_ACTIONS)' == 'true'">true</Deterministic>
   </PropertyGroup>
 
   <PropertyGroup Label="Package">
@@ -34,6 +36,7 @@
     <NoWarn>$(NoWarn);CA1008</NoWarn> <!-- Add a member to enum that has a value of zero with a suggested
                                            name of 'None' -->
     <NoWarn>$(NoWarn);CA1056</NoWarn> <!-- Change the type of property from 'string' to 'System.Uri' -->
+    <NoWarn>$(NoWarn);CA1711</NoWarn> <!-- Rename type name so that it does not end in 'Stream' -->
     <NoWarn>$(NoWarn);CA1040</NoWarn> <!-- Avoid empty interfaces-->
     <NoWarn>$(NoWarn);CA1822</NoWarn> <!-- Member does not access instance data and can be marked as static -->
     <NoWarn>$(NoWarn);CA2225</NoWarn> <!-- Provide a method named 'ToEntity' or 'FromString' as an alternate
@@ -49,8 +52,6 @@
                                            a reserved language keyword -->
     <NoWarn>$(NoWarn);CA1510</NoWarn> <!-- Use 'ArgumentNullException.ThrowIfNull' instead of explicitly throwing
                                            a new exception instance -->
-    <NoWarn>$(NoWarn);MA0046</NoWarn> <!-- The delegate must return void -->
-    <NoWarn>$(NoWarn);MA0001;MA0042;MA0048;MA0051;MA0111;MA0113</NoWarn>
     <NoWarn>$(NoWarn);IDE0079;IDE0130</NoWarn>
     <NoWarn>$(NoWarn);CS0419</NoWarn> <!-- Ambiguous reference in cref attribute -->
   </PropertyGroup>

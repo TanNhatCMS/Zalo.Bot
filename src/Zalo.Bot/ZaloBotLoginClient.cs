@@ -1,6 +1,4 @@
-using Zalo.Bot.Errors;
 using Zalo.Bot.Internal;
-using Zalo.Bot.Types;
 
 namespace Zalo.Bot;
 
@@ -88,8 +86,7 @@ public class ZaloBotLoginClient
     public async Task<ZaloLoginResult> WaitForLoginAsync(string zbsk, TimeSpan? timeout = default,
         TimeSpan? pollInterval = default, CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(zbsk))
-            throw new ArgumentException("zbsk must not be empty", nameof(zbsk));
+        ArgumentException.ThrowIfNullOrWhiteSpace(zbsk);
 
         var interval = pollInterval ?? _options.PollInterval;
         if (interval <= TimeSpan.Zero)

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Zalo.Bot.Internal;
 
 /// <summary>Defensive JSON → model mapping (FR-005/FR-011). Unknown/missing fields never throw:
@@ -24,7 +26,7 @@ internal static class ZaloSdkPayloadMapper
             element = resultElement;
         }
 
-        update.UpdateId = TryGetLong(element, "update_id") ?? 0;
+        update.Id = TryGetLong(element, "update_id") ?? 0;
         update.EventName = TryGetString(element, "event_name");
 
         var message = element.TryGetProperty("message", out var messageElement) ? messageElement
@@ -310,7 +312,7 @@ internal static class ZaloSdkPayloadMapper
             return numValue;
         }
 
-        if (el.ValueKind == JsonValueKind.String && long.TryParse(el.GetString(), out var strValue))
+        if (el.ValueKind == JsonValueKind.String && long.TryParse(el.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var strValue))
         {
             return strValue;
         }

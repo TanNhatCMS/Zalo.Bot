@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Category of a Zalo Bot API error, based on the official error codes
 /// (400..503; see <see cref="ZaloErrorCode"/>) or on the failure origin (parse/network).</summary>

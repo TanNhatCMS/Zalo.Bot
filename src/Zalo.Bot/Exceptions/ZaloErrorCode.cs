@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Official Zalo Bot API error codes (per docs/error-code.md).</summary>
 public static class ZaloErrorCode

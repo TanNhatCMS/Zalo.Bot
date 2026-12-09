@@ -12,6 +12,8 @@ internal sealed class ZaloSdkHttpSender
 {
     private readonly HttpClient _httpClient;
     private readonly ZaloBotClientOptions _options;
+    private readonly Func<IExceptionParser> _getExceptionsParser;
+    private readonly CancellationToken _globalCancelToken;
     private readonly TimeProvider _timeProvider;
     private readonly Func<ApiRequestEventArgs, CancellationToken, ValueTask>? _onMakingApiRequest;
     private readonly Func<ApiResponseEventArgs, CancellationToken, ValueTask>? _onApiResponseReceived;
@@ -19,12 +21,16 @@ internal sealed class ZaloSdkHttpSender
     public ZaloSdkHttpSender(
         HttpClient httpClient,
         ZaloBotClientOptions options,
+        Func<IExceptionParser> getExceptionsParser,
         TimeProvider? timeProvider = default,
         Func<ApiRequestEventArgs, CancellationToken, ValueTask>? onMakingApiRequest = default,
-        Func<ApiResponseEventArgs, CancellationToken, ValueTask>? onApiResponseReceived = default)
+        Func<ApiResponseEventArgs, CancellationToken, ValueTask>? onApiResponseReceived = default,
+        CancellationToken globalCancelToken = default)
     {
         _httpClient = httpClient;
         _options = options;
+        _getExceptionsParser = getExceptionsParser;
+        _globalCancelToken = globalCancelToken;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _onMakingApiRequest = onMakingApiRequest;
         _onApiResponseReceived = onApiResponseReceived;
@@ -34,6 +40,9 @@ internal sealed class ZaloSdkHttpSender
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(_globalCancelToken, cancellationToken);
+        var effectiveToken = linkedCts.Token;
+
         // The URL contains the access token — it lives only in this local and is never logged or embedded in errors.
         var url = $"{_options.BaseRequestUrl}/{request.MethodName}";
         // No 'using' for HttpContent here: each retry attempt must create a fresh instance
@@ -42,13 +51,13 @@ internal sealed class ZaloSdkHttpSender
         for (int attempt = 1; ; attempt++)
         {
             using var httpContent = request.ToHttpContent();
-            var (success, hasResult, result, errorCode, description, body) = await SendOnceAsync(request, url, httpContent, cancellationToken)
+            var (success, hasResult, result, errorCode, description, body) = await SendOnceAsync(request, url, httpContent, effectiveToken)
                 .ConfigureAwait(false);
 
             if (success)
             {
                 var mapped = MapResult<TResponse>(result, hasResult, request);
-                // Audit: gắn JSON body đã gửi và ApiResponse JSON nhận về từ platform để log theo message
+                // Audit: attach serialized request JSON and raw ApiResponse JSON on returned Message
                 if (mapped is Message message)
                 {
                     message.RequestJson = SerializeRequest(request);
@@ -66,7 +75,7 @@ internal sealed class ZaloSdkHttpSender
             };
             if (canRetry)
             {
-                await DelayAsync(_options.GetRetryDelay(attempt), cancellationToken).ConfigureAwait(false);
+                await DelayAsync(_options.GetRetryDelay(attempt), effectiveToken).ConfigureAwait(false);
                 continue;
             }
 
@@ -76,7 +85,14 @@ internal sealed class ZaloSdkHttpSender
                 throw new ZaloBotRetryableException(description, errorCode);
             }
 
-            throw ZaloSdkErrorTaxonomy.CreateException(errorCode, description);
+            var safeDescription = TokenSanitizer.Sanitize(description, _options.Token);
+            var failedResponse = new ApiResponse
+            {
+                Ok = false,
+                ErrorCode = errorCode,
+                Description = safeDescription,
+            };
+            throw _getExceptionsParser().Parse(failedResponse);
         }
     }
 

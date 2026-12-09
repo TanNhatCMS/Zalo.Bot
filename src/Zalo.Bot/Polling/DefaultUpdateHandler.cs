@@ -1,7 +1,6 @@
 namespace Zalo.Bot.Polling;
 
-/// <summary>A very simple <see cref="IUpdateHandler"/> implementation backed by two delegates.
-/// (Adapted from Telegram.Bot polling — reference tmp/design/TelegramBots.)</summary>
+/// <summary>A very simple <see cref="IUpdateHandler"/> implementation backed by two delegates.</summary>
 /// <param name="updateHandler">The function to invoke when an update is received</param>
 /// <param name="errorHandler">The function to invoke when an error occurs</param>
 public class DefaultUpdateHandler(

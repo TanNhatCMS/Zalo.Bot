@@ -7,7 +7,7 @@ public partial class Update
 {
     /// <summary>Unique identifier of the update</summary>
     [JsonPropertyName("update_id")]
-    public long UpdateId { get; set; }
+    public long Id { get; set; }
 
     /// <summary>Webhook event name per docs bot.zapps.me/docs/webhook, e.g. "message.text.received",
     /// "message.unsupported.received". Null for getUpdates elements (no event_name there).</summary>
@@ -28,7 +28,7 @@ public partial class Update
     /// <summary>Text of the message (text or caption)</summary>
     public string? Text { get; set; }
 
-    /// <summary>Content type of the message; unknown shapes map to <see cref="Zalo.Bot.Types.ContentType.Unknown"/></summary>
+    /// <summary>Content type of the message; unknown shapes map to <see cref="Enums.ContentType.Unknown"/></summary>
     public ContentType ContentType { get; set; } = ContentType.Unknown;
 
     /// <summary>URL of the media (photo/voice/sticker/file) when applicable</summary>

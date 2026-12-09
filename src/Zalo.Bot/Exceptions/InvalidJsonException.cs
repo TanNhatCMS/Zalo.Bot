@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Represents a failure to parse the response body as a Zalo Bot API JSON wrapper.
 /// Carries a short, token-free excerpt of the offending body for diagnostics.</summary>

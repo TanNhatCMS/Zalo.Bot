@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Types;
+namespace Zalo.Bot.Types.Enums;
 
 /// <summary>Type of content carried by an <see cref="Update"/>. Anything the platform sends that the SDK
 /// does not recognize maps to <see cref="Unknown"/> (defensive parsing, never throws).</summary>

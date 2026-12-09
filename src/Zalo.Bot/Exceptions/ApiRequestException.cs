@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Represents an API error — the platform answered with an error wrapper (ok=false).
 /// Carries the official error code and its <see cref="ZaloErrorCategory"/>.</summary>
@@ -22,7 +22,7 @@ public class ApiRequestException : RequestException
     public override string ToString()
     {
         var str = base.ToString();
-        if (str.IndexOf(':') is >= 0 and int colon)
+        if (str.IndexOf(':', StringComparison.Ordinal) is >= 0 and int colon)
             str = $"Zalo Bot API error {ErrorCode}{str[colon..]}";
         return str;
     }

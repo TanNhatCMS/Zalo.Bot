@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Represents an authentication failure — the access token is invalid or expired (official code 401).
 /// Never retried by the SDK; the caller should refresh/replace the token.</summary>

@@ -1,25 +1,22 @@
 namespace Zalo.Bot.Requests;
 
 /// <summary>Use this method to send files (documents, archives, images, audio/video) to a 1-1 or group chat.
-/// Supports either a public HTTPS <see cref="FileUrl"/> (max 20MB) or direct <c>multipart/form-data</c> upload via <see cref="File"/> (max 50MB).
+/// Supports either a public HTTPS URL (max 20MB) or direct <c>multipart/form-data</c> upload via <see cref="InputFileStream"/> (max 50MB).
 /// Invalid files return error codes <c>431</c> (invalid URL), <c>432</c> (unsupported format), or <c>433</c> (size limit exceeded).
 /// <para>Returns: The sent <see cref="Message"/> is returned.</para></summary>
-public class SendFileRequest() : RequestBase<Message>("sendFile")
+public class SendFileRequest() : FileRequestBase<Message>("sendFile")
 {
     /// <summary>Unique identifier for the target chat (user or group)</summary>
     [JsonPropertyName("chat_id")]
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
     public required ChatId ChatId { get; set; }
 
-    /// <summary>Public HTTPS URL pointing directly to the file (max 20MB). Mutually exclusive with <see cref="File"/>.</summary>
+    /// <summary>File to send: a public HTTPS URL pointing directly to the file (max 20MB) or an <see cref="InputFileStream"/> to upload (max 50MB).</summary>
     [JsonPropertyName("file_url")]
-    public string? FileUrl { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public required InputFile File { get; set; }
 
-    /// <summary>File content to upload directly via <c>multipart/form-data</c> in the <c>file</c> field (max 50MB). Mutually exclusive with <see cref="FileUrl"/>.</summary>
-    [JsonIgnore]
-    public InputFile? File { get; set; }
-
-    /// <summary>Optional display name of the file in chat (up to 255 characters). Defaults to the name from <see cref="FileUrl"/> or <see cref="File"/>.</summary>
+    /// <summary>Optional display name of the file in chat (up to 255 characters). Defaults to the name from <see cref="File"/>.</summary>
     [JsonPropertyName("file_name")]
     public string? FileName { get; set; }
 
@@ -29,17 +26,9 @@ public class SendFileRequest() : RequestBase<Message>("sendFile")
 
     /// <inheritdoc/>
     public override HttpContent? ToHttpContent()
-        => CreateMediaHttpContent(
-            ChatId,
-            FileUrl,
-            File,
-            fileFieldName: "file",
-            urlPropertyName: nameof(FileUrl),
-            filePropertyName: nameof(File),
-            ("file_name", FileName),
-            ("caption", Caption));
+        => CreateFileHttpContent(ChatId, "file", File, ("file_name", FileName), ("caption", Caption));
 
     /// <inheritdoc/>
     internal override string? ToAuditRequestJson()
-        => File is not null ? null : base.ToAuditRequestJson();
+        => ToAuditRequestJson(File);
 }

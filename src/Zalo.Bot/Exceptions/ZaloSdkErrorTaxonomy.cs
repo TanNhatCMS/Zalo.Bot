@@ -1,4 +1,4 @@
-namespace Zalo.Bot.Errors;
+namespace Zalo.Bot.Exceptions;
 
 /// <summary>Maps official Zalo Bot API error codes (see <see cref="ZaloErrorCode"/>) to
 /// <see cref="ZaloErrorCategory"/> and builds the matching exception.</summary>

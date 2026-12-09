@@ -16,6 +16,12 @@ public class ZaloBotClientOptions
     /// <summary>Base URL of the Zalo Bot API server. Path, query and fragment will be omitted if present.</summary>
     public string BaseUrl { get; }
 
+    /// <summary><see langword="true"/> when the bot is using a custom/local Bot API server instead of <see cref="DefaultBaseUrl"/>.</summary>
+    public bool LocalBotServer => !string.Equals(BaseUrl, DefaultBaseUrl, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Unique identifier for the bot extracted from the numeric prefix before <c>:</c> in <see cref="Token"/>, or <see langword="null"/> when the token has no numeric prefix.</summary>
+    public long? BotId { get; }
+
     /// <summary>Request timeout in seconds. Applied per request (the shared <see cref="HttpClient"/> is never mutated).</summary>
     public int TimeoutSeconds
     {
@@ -44,10 +50,19 @@ public class ZaloBotClientOptions
     /// <exception cref="ArgumentException">Thrown if <paramref name="token"/> is empty or <paramref name="baseUrl"/> format is invalid</exception>
     public ZaloBotClientOptions(string token, string? baseUrl = default)
     {
-        if (string.IsNullOrWhiteSpace(token))
-            throw new ArgumentException("Bot access token must not be empty", nameof(token));
+        ArgumentException.ThrowIfNullOrWhiteSpace(token);
         Token = token;
+        BotId = ParseBotId(token);
         BaseUrl = baseUrl is null ? DefaultBaseUrl : ExtractBaseUrl(baseUrl);
+    }
+
+    private static long? ParseBotId(string token)
+    {
+        var colonIndex = token.IndexOf(':');
+        return colonIndex > 0
+            && long.TryParse(token.AsSpan(0, colonIndex), NumberStyles.None, CultureInfo.InvariantCulture, out var botId)
+            ? botId
+            : null;
     }
 
     private static string ExtractBaseUrl(string baseUrl)

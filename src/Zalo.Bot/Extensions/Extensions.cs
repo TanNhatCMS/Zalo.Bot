@@ -1,13 +1,13 @@
 using System.Runtime.CompilerServices;
 
-#pragma warning disable IDE0130, MA0003
+namespace Zalo.Bot.Extensions;
 
-namespace Zalo.Bot.Extensions
+internal static class ObjectExtensions
 {
-    internal static class ObjectExtensions
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static T ThrowIfNull<T>([NotNull] this T? value, [CallerArgumentExpression(nameof(value))] string? parameterName = default)
     {
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static T ThrowIfNull<T>(this T? value, [CallerArgumentExpression(nameof(value))] string? parameterName = default)
-            => value ?? throw new ArgumentNullException(parameterName);
+        ArgumentNullException.ThrowIfNull(value, parameterName);
+        return value;
     }
 }

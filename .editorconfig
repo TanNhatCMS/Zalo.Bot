@@ -2,7 +2,15 @@ root = true
 
 # All files
 [*]
+charset = utf-8
 indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Markdown files
+[*.md]
+trim_trailing_whitespace = false
+indent_size = 2
 
 # Xml files
 [*.{xml,csproj,props,targets,ruleset,nuspec,resx}]
@@ -111,7 +119,12 @@ csharp_prefer_static_local_function = true:warning
 csharp_preferred_modifier_order = public,private,protected,internal,static,extern,new,virtual,abstract,sealed,override,readonly,unsafe,volatile,async:silent
 
 # Code-block preferences
-csharp_prefer_braces = true:silent
+csharp_prefer_braces = when_multiline:silent
+dotnet_diagnostic.IDE0011.severity = silent
+dotnet_diagnostic.IDE0008.severity = silent
+dotnet_diagnostic.IDE0045.severity = silent
+dotnet_diagnostic.IDE0046.severity = silent
+dotnet_diagnostic.IDE0055.severity = silent
 csharp_prefer_simple_using_statement = true:suggestion
 
 # Expression-level preferences

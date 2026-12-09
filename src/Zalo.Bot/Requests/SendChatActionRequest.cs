@@ -10,5 +10,5 @@ public class SendChatActionRequest() : RequestBase<bool>("sendChatAction")
 
     /// <summary>Type of action to broadcast, e.g. <see cref="ChatAction.Typing"/></summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
-    public required string Action { get; set; }
+    public required ChatAction Action { get; set; }
 }
