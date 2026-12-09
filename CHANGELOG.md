@@ -4,6 +4,8 @@ Mọi thay đổi đáng chú ý của **Zalo.Bot** được ghi lại tại đ�
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
 ### Added
 - **API `sendFile` (nâng tổng số lên 12 method)**: thêm `SendFileRequest`, 2 overload `SendFileAsync` (`fileUrl` và `InputFile`), các trường phản hồi `MessageType`, `FileName`, `FileSize`, `Caption` trên `Message` và `ZaloSdkPayloadMapper.ParseMessage`.
 - **Hỗ trợ upload `multipart/form-data`**: thêm `InputFile` (`FromStream`, `FromBytes`, `FromFile`) an toàn khi retry (tua lại seekable stream qua `NonDisposingStream` không dispose stream của caller, buffer một lần cho non-seekable stream và đọc lười có cache cho `FromFile`), bổ sung overload `InputFile` cho `SendPhotoAsync`, `SendVoiceAsync` và `SendFileAsync`.
@@ -15,7 +17,8 @@ Mọi thay đổi đáng chú ý của **Zalo.Bot** được ghi lại tại đ�
 - **Breaking fix cho `TestWebhookAsync` / `TestWebhookRequest`**: đổi kiểu trả về từ `bool` sang `WebhookVerification` (`{ Ok, Url, Outcome, Hint }`) do API trả object thay vì boolean.
 - **Phân loại mã lỗi HTTP (`ZaloSdkErrorTaxonomy`)**: phân loại `503` (hệ thống bảo trì) thành `ZaloErrorCategory.Retryable`, bổ sung các mã `410`, `422`–`426`, `428`, `431`–`433` vào `ZaloErrorCategory.NonRetryable`, cập nhật mô tả `403` (*Internal server error*) và `429` (*vượt hạn mức tháng*).
 - **Validation & tài liệu gửi media**: kiểm tra cục bộ `caption <= 2000` (trên `SendPhotoAsync`, `SendFileAsync`) và `fileName <= 255` (trên `SendFileAsync`); gỡ bỏ chú thích lỗi thời *"chỉ hỗ trợ chat 1-1"* ở `SendVoiceRequest`/`SendVoiceAsync` vì API đã hỗ trợ chat nhóm.
-- Đồng bộ [`README.md`](README.md), [`src/Zalo.Bot/README.md`](src/Zalo.Bot/README.md), [`src/Zalo.Bot/Zalo.Bot.csproj`](src/Zalo.Bot/Zalo.Bot.csproj) lên **12 methods**.
+- Đồng bộ [`README.md`](README.md), [`src/Zalo.Bot/README.md`](src/Zalo.Bot/README.md), [`src/Zalo.Bot/Zalo.Bot.csproj`](src/Zalo.Bot/Zalo.Bot.csproj) lên **12 methods** và cập nhật `VersionPrefix` lên `1.1.0`.
+- Cập nhật workflow [`.github/workflows/nuget.yml`](.github/workflows/nuget.yml) để upload đè asset (`--clobber`) khi GitHub Release cho tag đã tồn tại.
 
 ### Fixed
 - `DeleteWebhookAsync` xử lý đúng response dạng object `{"url": "", "updated_at": ...}` của API `deleteWebhook` thay vì luôn trả `false`.
@@ -54,7 +57,8 @@ Mọi thay đổi đáng chú ý của **Zalo.Bot** được ghi lại tại đ�
 - **Breaking**: Đổi tên gói, namespace, assembly và thư mục từ `ZaloBot.Sdk` sang `Zalo.Bot`.
 - Chuyển giấy phép sang MIT thuần kèm `NOTICE` và `LICENSE-Telegram.Bot.txt`.
 
-[Unreleased]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.4...v1.1.0
 [1.0.4]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/TanNhatCMS/Zalo.Bot/compare/v1.0.1...v1.0.2
